@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>KiCad BOM Map</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%23123d2d'/%3E%3Crect x='8' y='9' width='7' height='5' rx='1' fill='%23c9a64e'/%3E%3Crect x='17' y='18' width='7' height='5' rx='1' fill='%23ff2e74'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="empty">
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#123d2d"/><rect x="8" y="9" width="7" height="5" rx="1" fill="#c9a64e"/><rect x="17" y="18" width="7" height="5" rx="1" fill="#ff2e74"/></svg>
+      <span>KiCad BOM Map</span>
+    </div>
+    <div class="board-name" id="boardName"></div>
+    <div class="spacer"></div>
+    <div class="board-only seg" id="sideSeg" role="group" aria-label="Board side">
+      <button type="button" data-side="F" class="on" aria-pressed="true" title="Front side (B flips)">Front</button>
+      <button type="button" data-side="B" aria-pressed="false" title="Back side, mirrored (B flips)">Back</button>
+    </div>
+    <div class="board-only zoom" role="group" aria-label="Zoom">
+      <button type="button" id="zoomOut" class="icon" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg></button>
+      <button type="button" id="zoomFit" class="icon" title="Fit board (F)" aria-label="Fit board"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+      <button type="button" id="zoomIn" class="icon" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg></button>
+    </div>
+    <button type="button" id="searchBtn" class="board-only search-btn" title="Find a part (/ or Ctrl+K)">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg>
+      <span class="lbl">Find part</span><kbd>/</kbd>
+    </button>
+    <button type="button" id="openBtn" class="board-only plain" title="Open another board">Open…</button>
+    <button type="button" id="saveBtn" class="board-only plain" title="Download a single HTML page with this board built in">Save HTML</button>
+    <button type="button" id="helpBtn" class="icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5.5" width="15" height="9" rx="2"/><path d="M5.5 8.5h1M9.5 8.5h1M13.5 8.5h1M6.5 11.5h7"/></svg></button>
+  </header>
+
+  <main>
+    <aside id="side" aria-label="Bill of materials">
+      <div class="side-head">
+        <div class="side-title"><h2>Bill of materials</h2><span id="bomCount"></span></div>
+        <div class="seg small" id="groupSeg" role="group" aria-label="BOM grouping">
+          <button type="button" data-g="1" class="on" aria-pressed="true">Grouped</button>
+          <button type="button" data-g="0" aria-pressed="false">Each part</button>
+        </div>
+      </div>
+      <div id="bomHint" class="hint" hidden></div>
+      <div id="bom" class="bom" role="listbox" aria-label="BOM lines"></div>
+    </aside>
+    <div id="splitter" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+    <section id="stage">
+      <canvas id="canvas" aria-label="Board view"></canvas>
+      <div id="layers" class="panel layers">
+        <button type="button" id="layersToggle" class="panel-h" aria-expanded="true">
+          <span>Layers</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+        </button>
+        <div id="layerList"></div>
+      </div>
+      <div id="info" class="panel info" hidden></div>
+      <div id="status" class="status"></div>
+      <div id="tip" class="tip" hidden></div>
+    </section>
+  </main>
+
+  <div id="drop" class="drop-screen" hidden>
+    <div class="drop-card">
+      <h1>Find every part on your board</h1>
+      <p class="lede">Drop the fabrication files you send to the board house. You get the layout with a clickable bill of materials beside it. Nothing is uploaded; it all runs in this page.</p>
+      <div class="drop-target">
+        <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 31V11M16 19l8-8 8 8"/><path d="M9 29v6a4 4 0 0 0 4 4h22a4 4 0 0 0 4-4v-6"/></svg>
+        <div class="dt-main">Drop a gerber <b>.zip</b>, a folder, or files</div>
+        <div class="btns">
+          <button type="button" id="pickFiles" class="primary">Choose files…</button>
+          <button type="button" id="pickFolder">Choose folder…</button>
+        </div>
+      </div>
+      <div id="chooser" class="chooser" hidden></div>
+      <details class="howto">
+        <summary>What files does it use?</summary>
+        <ul>
+          <li><b>Copper, silkscreen, Edge.Cuts and drill files</b> draw the board.</li>
+          <li><b>Parts come from the copper layers.</b> KiCad tags each pad with its reference (R1, U3…) when <i>Include netlist attributes</i> is checked in the Plot dialog. It is on by default.</li>
+          <li><b>Values and footprints</b> come from the position file (<code>*-pos.csv</code>, File → Fabrication Outputs → Component Placement) or a BOM <code>.csv</code>. Drop them with the gerbers or afterwards.</li>
+          <li>Courtyard or component-placement Gerbers (<code>*-top-pos.gbr</code>) add part outlines.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <div id="dragOverlay" class="drag-overlay" aria-hidden="true"><div>Drop to load</div></div>
+
+  <div id="palette" class="palette" hidden>
+    <div class="pal-box" role="dialog" aria-label="Find a part">
+      <div class="pal-input">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg>
+        <input id="palInput" type="text" placeholder="Find a part: R1, U3, 10k, 0805…" autocomplete="off" spellcheck="false" aria-label="Find a part">
+      </div>
+      <div id="palList" class="pal-list" role="listbox"></div>
+      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> go to part</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+  </div>
+
+  <div id="help" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-label="Keyboard shortcuts">
+      <div class="modal-h"><h2>Keyboard shortcuts</h2><button type="button" class="close icon" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>
+      <dl class="keys">
+        <dt><kbd>/</kbd> <kbd>Ctrl</kbd><kbd>K</kbd> <kbd>Ctrl</kbd><kbd>F</kbd></dt><dd>Find a part by reference, value or footprint</dd>
+        <dt><kbd>↓</kbd> <kbd>↑</kbd> or <kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous BOM line</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Clear the selection</dd>
+        <dt><kbd>Z</kbd></dt><dd>Zoom to the selection</dd>
+        <dt><kbd>F</kbd></dt><dd>Fit the whole board</dd>
+        <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom in / out (or scroll, or pinch)</dd>
+        <dt><kbd>B</kbd></dt><dd>Flip between front and back</dd>
+        <dt><kbd>T</kbd></dt><dd>Traces on / off</dd>
+        <dt><kbd>S</kbd></dt><dd>Silkscreen on / off</dd>
+        <dt>Click / Shift-click</dt><dd>Select a part on the board / add it to the selection</dd>
+        <dt>Double-click</dt><dd>Zoom to a part (on the board or in the BOM)</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <input type="file" id="fileInput" multiple hidden>
+  <input type="file" id="dirInput" webkitdirectory multiple hidden>
+</div>
+<script id="kbm-data" type="application/x-kbm"></script>
+<script src="js/util.js"></script>
+<script src="js/gerber.js"></script>
+<script src="js/excellon.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/board.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
