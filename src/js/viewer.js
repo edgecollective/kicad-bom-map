@@ -75,8 +75,9 @@
     for (const o of L.g.objects) {
       if (!run || run.pol !== o.pol) { run = { pol: o.pol, cats: {} }; runs.push(run); }
       const cat = catOf(L.kind, o);
-      const c = run.cats[cat] || (run.cats[cat] = { fill: null, strokes: new Map() });
-      if (o.k === 'L') {
+      const c = run.cats[cat] || (run.cats[cat] = { fill: null, strokes: new Map(), texts: null });
+      if (o.k === 'T') (c.texts || (c.texts = [])).push(o);
+      else if (o.k === 'L') {
         let p = c.strokes.get(o.w);
         if (!p) c.strokes.set(o.w, p = new Path2D());
         addPolyline(p, o.pts);
@@ -122,6 +123,26 @@
       if (!c.outline.length) stroke.addPath(fill);
     }
     return (c._p = { pads, pin1, stroke, fill });
+  }
+
+  // Text from a .kicad_pcb (Gerbers already contain text as strokes). Drawn with a
+  // 100px font scaled down, so glyphs stay crisp at any zoom.
+  const TEXT_FONT = '"Liberation Sans Narrow", "Arial Narrow", "Roboto Condensed", "DejaVu Sans Condensed", "Segoe UI", Arial, sans-serif';
+  const CAP = 72;                                   // cap height of a 100px font, roughly
+  function drawText(ctx, t, s) {
+    if (t.h * s < 1.5) return;                      // too small to read: skip
+    const k = t.h / CAP;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    if (t.angle) ctx.rotate(t.angle * Math.PI / 180);
+    ctx.scale((t.mirror ? -1 : 1) * k * (t.w / t.h || 1) * 0.9, -k);
+    ctx.font = (t.bold || t.thick / t.h > 0.17 ? '700 ' : '500 ') + '100px ' + TEXT_FONT;
+    ctx.textAlign = t.hj;
+    ctx.textBaseline = 'alphabetic';
+    const lh = CAP * 1.62, n = t.lines.length;
+    const y0 = t.vj === 'top' ? CAP : t.vj === 'bottom' ? -(n - 1) * lh : CAP / 2 - (n - 1) * lh / 2;
+    for (let i = 0; i < n; i++) ctx.fillText(t.lines[i], 0, y0 + i * lh);
+    ctx.restore();
   }
 
   function pointInRing(r, x, y) {
@@ -376,6 +397,7 @@
             ctx.lineWidth = Math.max(w, 0.8 / s);
             ctx.stroke(p);
           }
+          if (c.texts) for (const t of c.texts) drawText(ctx, t, s);
         }
       }
       ctx.globalCompositeOperation = 'source-over';

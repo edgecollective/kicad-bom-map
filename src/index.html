@@ -49,7 +49,9 @@
     </aside>
     <div id="splitter" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
     <section id="stage">
+      <div id="view">
       <canvas id="canvas" aria-label="Board view"></canvas>
+      <div id="sidePanels" class="side-panels">
       <div id="layers" class="panel layers">
         <button type="button" id="layersToggle" class="panel-h" aria-expanded="true">
           <span>Layers</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
@@ -57,31 +59,52 @@
         <div id="layerList"></div>
       </div>
       <div id="info" class="panel info" hidden></div>
+      </div>
       <div id="status" class="status"></div>
       <div id="tip" class="tip" hidden></div>
+      </div>
+      <div id="keybar" class="keybar" role="note" aria-label="Keyboard shortcuts">
+        <div class="kb-items">
+          <span><kbd>/</kbd>Find</span>
+          <span><kbd>↓</kbd><kbd>↑</kbd>Next / prev line</span>
+          <span><kbd>Z</kbd>Zoom to part</span>
+          <span class="kb-opt"><kbd>F</kbd>Fit</span>
+          <span><kbd>B</kbd>Flip</span>
+          <span><kbd>T</kbd>Traces</span>
+          <span class="kb-opt"><kbd>S</kbd>Silk</span>
+          <span class="kb-opt"><kbd>Esc</kbd>Clear</span>
+          <button type="button" id="keybarMore" class="kb-more">More <kbd>?</kbd></button>
+        </div>
+        <button type="button" id="keybarClose" class="kb-x" aria-label="Hide the shortcut bar" title="Hide (bring it back from the keyboard button, top right)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+      </div>
     </section>
   </main>
 
   <div id="drop" class="drop-screen" hidden>
     <div class="drop-card">
+      <button type="button" id="dropBack" class="back" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5"/></svg>Back to <span></span></button>
       <h1>Find every part on your board</h1>
-      <p class="lede">Drop the fabrication files you send to the board house. You get the layout with a clickable bill of materials beside it. Nothing is uploaded; it all runs in this page.</p>
+      <p class="lede">Drop your KiCad board file (<code>.kicad_pcb</code>) or the Gerbers you send to the board house. You get the layout with a clickable bill of materials beside it. Nothing is uploaded; it all runs in this page.</p>
       <div class="drop-target">
         <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 31V11M16 19l8-8 8 8"/><path d="M9 29v6a4 4 0 0 0 4 4h22a4 4 0 0 0 4-4v-6"/></svg>
-        <div class="dt-main">Drop a gerber <b>.zip</b>, a folder, or files</div>
+        <div class="dt-main">Drop a <b>.kicad_pcb</b>, a gerber <b>.zip</b>, or a project folder</div>
         <div class="btns">
           <button type="button" id="pickFiles" class="primary">Choose files…</button>
           <button type="button" id="pickFolder">Choose folder…</button>
         </div>
       </div>
       <div id="chooser" class="chooser" hidden></div>
+      <section id="recent" class="recent" hidden>
+        <div class="recent-h"><h2>Recent boards</h2><button type="button" id="recentClear" class="link">Forget all</button></div>
+        <div id="recentList" class="recent-list"></div>
+        <p class="recent-note">Remembered in this browser only, for this web address. Nothing leaves your computer.</p>
+      </section>
       <details class="howto">
         <summary>What files does it use?</summary>
         <ul>
-          <li><b>Copper, silkscreen, Edge.Cuts and drill files</b> draw the board.</li>
-          <li><b>Parts come from the copper layers.</b> KiCad tags each pad with its reference (R1, U3…) when <i>Include netlist attributes</i> is checked in the Plot dialog. It is on by default.</li>
-          <li><b>Values and footprints</b> come from the position file (<code>*-pos.csv</code>, File → Fabrication Outputs → Component Placement) or a BOM <code>.csv</code>. Drop them with the gerbers or afterwards.</li>
-          <li>Courtyard or component-placement Gerbers (<code>*-top-pos.gbr</code>) add part outlines.</li>
+          <li><b>The <code>.kicad_pcb</code> on its own is enough</b>: layout, references, values, footprints, DNP flags and part fields all come from it. Add the <code>.kicad_pro</code> too if your silkscreen uses text variables like <code>${VERSION}</code>.</li>
+          <li><b>Or use Gerbers.</b> Copper, silkscreen, Edge.Cuts and drill files draw the board, and KiCad tags each pad with its reference (R1, U3…) as long as <i>Include netlist attributes</i> is checked when plotting (the default). Gerbers don't carry values; add the <code>.kicad_pcb</code>, the position file (<code>*-pos.csv</code>) or a BOM <code>.csv</code> for those, with the Gerbers or afterwards.</li>
+          <li>With both, the Gerbers are drawn (they're exactly what the fab sees) and the <code>.kicad_pcb</code> supplies the part data.</li>
         </ul>
       </details>
     </div>
@@ -116,6 +139,7 @@
         <dt>Click / Shift-click</dt><dd>Select a part on the board / add it to the selection</dd>
         <dt>Double-click</dt><dd>Zoom to a part (on the board or in the BOM)</dd>
       </dl>
+      <label class="kb-toggle"><input type="checkbox" id="keybarToggle" checked> Show the shortcut bar below the board</label>
     </div>
   </div>
 
@@ -127,7 +151,9 @@
 <script src="js/util.js"></script>
 <script src="js/gerber.js"></script>
 <script src="js/excellon.js"></script>
+<script src="js/kicadpcb.js"></script>
 <script src="js/zip.js"></script>
+<script src="js/store.js"></script>
 <script src="js/board.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/app.js"></script>

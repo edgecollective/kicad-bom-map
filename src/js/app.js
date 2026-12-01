@@ -62,7 +62,9 @@
     return [...dt.files].map(f => ({ name: f.name, file: f }));
   }
 
-  const SKIP_EXT = /\.(pdf|png|jpe?g|gif|svg|step|stp|wrl|kicad_\w+|xlsx?|docx?|odt|ods|mp4|mov)$/i;
+  const SKIP_EXT = /\.(pdf|png|jpe?g|gif|svg|step|stp|wrl|kicad_(sch|prl|sym|mod|wks|dru)|xlsx?|docx?|odt|ods|mp4|mov|lck)$/i;
+  // KiCad's automatic backups (project-backups/*.zip) and autosaves are older copies: skip them.
+  const SKIP_PATH = /(^|\/)[^/]*-backups\/|(^|\/)(_autosave-|~)[^/]*$|(^|\/)\.(git|history)\//;
   const isText = b => { const n = Math.min(b.length, 4096); for (let i = 0; i < n; i++) if (b[i] === 0) return false; return true; };
 
   async function bytesToTexts(name, bytes, out, depth) {
@@ -70,7 +72,7 @@
       if (depth > 2) return;
       try {
         for (const e of await K.unzip(bytes)) {
-          if (SKIP_EXT.test(e.name)) continue;
+          if (SKIP_EXT.test(e.name) || SKIP_PATH.test(e.name)) continue;
           await bytesToTexts(name + '/' + e.name, e.bytes, out, depth + 1);
         }
       } catch (err) {
@@ -84,7 +86,7 @@
   async function readAll(list) {
     const out = [];
     for (const { name, file } of list) {
-      if (SKIP_EXT.test(name) || file.size > 200e6) continue;
+      if (SKIP_EXT.test(name) || SKIP_PATH.test(name) || file.size > 200e6) continue;
       await bytesToTexts(name, new Uint8Array(await file.arrayBuffer()), out, 0);
     }
     return out;
@@ -105,35 +107,42 @@
   function setBusy(on) { document.body.classList.toggle('busy', on); }
 
   // ---- turning files into a board ----------------------------------------------
-  function ingest(texts) {
+  function ingest(texts, opts) {
+    opts = opts || {};
     const files = texts.map(t => ({ name: t.name, text: t.text, cls: K.classifyFile(t.name, t.text) }));
     const hasGerber = files.some(f => f.cls.type === 'gerber');
-    const aux = files.filter(f => ['pos', 'bom', 'excellon'].includes(f.cls.type));
-    if (!hasGerber && S.group && aux.length) {
-      const keys = new Set(aux.map(f => f.cls.key));
-      S.group.files = S.group.files.filter(f => !keys.has(f.cls.key)).concat(aux);
-      openGroup(S.group, true);
-      toast('Added ' + aux.map(f => K.baseName(f.name)).join(', '));
+    const pcbs = files.filter(f => f.cls.type === 'kicad_pcb');
+    const aux = files.filter(f => ['pos', 'bom', 'excellon', 'kicad_pro'].includes(f.cls.type));
+    // Extra data for the board on screen: CSVs, drills, or the same project's .kicad_pcb.
+    const sameProject = f => S.group && (f.cls.project || '').toLowerCase() === S.board.name.toLowerCase();
+    if (!hasGerber && S.group && (aux.length || pcbs.length) && pcbs.every(sameProject) && pcbs.length <= 1) {
+      const add = pcbs.concat(aux);
+      const keys = new Set(add.map(f => f.cls.key));
+      S.group.files = S.group.files.filter(f => !keys.has(f.cls.key)).concat(add);
+      openGroup(S.group, true, opts);
+      toast('Added ' + add.map(f => K.baseName(f.name)).join(', '));
       return;
     }
-    if (!hasGerber) {
-      toast(files.length ? 'No Gerber files found in what you dropped.' : 'Nothing readable in what you dropped.', 'warn');
+    if (!hasGerber && !pcbs.length) {
+      toast(files.length ? 'No KiCad board file or Gerbers found in what you dropped.' : 'Nothing readable in what you dropped.', 'warn');
       return;
     }
     const groups = K.groupFiles(files);
     if (!groups.length) { toast('Found Gerber files, but no copper, outline or silkscreen layers.', 'warn'); return; }
-    if (groups.length === 1) openGroup(groups[0]);
-    else showChooser(groups);
+    if (groups.length === 1) openGroup(groups[0], false, opts);
+    else showChooser(groups, opts);
   }
 
-  function showChooser(groups) {
+  function showChooser(groups, opts) {
     const el = $('chooser');
     el.innerHTML = '<p>Several boards found. Pick one:</p>' + groups.map((g, i) =>
-      `<button data-g="${i}"><b>${esc(g.name)}</b><span>${g.layerCount} copper layer${g.layerCount === 1 ? '' : 's'} · ${g.files.length} files</span></button>`).join('');
+      `<button data-g="${i}"><span class="ch-main"><b>${esc(g.name)}</b>${g.dir != null ? `<span class="ch-dir">${esc(g.dir || '(top folder)')}</span>` : ''}</span>` +
+      `<span>${[g.hasPcb ? 'KiCad board file' : '', g.layerCount ? g.layerCount + ' copper Gerber' + (g.layerCount === 1 ? '' : 's') : '',
+        g.files.some(f => f.cls.type === 'pos' || f.cls.type === 'bom') ? 'pos/BOM CSV' : ''].filter(Boolean).join(' · ')}</span></button>`).join('');
     el.hidden = false;
     el.onclick = e => {
       const b = e.target.closest('button[data-g]');
-      if (b) openGroup(groups[+b.dataset.g]);
+      if (b) openGroup(groups[+b.dataset.g], false, opts);
     };
     showDrop(true);
   }
@@ -141,9 +150,80 @@
   function showDrop(on) {
     $('drop').hidden = !on;
     $('app').classList.toggle('empty', !S.board);
+    const back = $('dropBack');
+    back.hidden = !(on && S.board);
+    if (S.board) back.querySelector('span').textContent = S.board.name;
+    if (!on) $('chooser').hidden = true;
+    else renderRecent();
   }
 
-  function openGroup(g, keepView) {
+  // ---- remembered boards ------------------------------------------------------------
+  // Files worth keeping: everything that was used, minus layers we never draw.
+  const keptFiles = g => g.files.filter(f => f.cls.type !== 'ignore' && !(f.cls.type === 'gerber' && !DRAWN.has(f.cls.kind)));
+
+  async function remember(g, B, replaceId) {
+    if (!K.store) return;
+    const files = keptFiles(g).map(f => ({ name: f.name, text: f.text }));
+    const hashes = {};
+    for (const f of files) hashes[K.baseName(f.name)] = K.hashText(f.text);
+    const id = K.hashText(Object.keys(hashes).sort().map(n => n + ':' + hashes[n]).join('|'));
+    const sources = [];
+    if (g.dir) sources.push(g.dir + '/');
+    else for (const f of files) { const top = String(f.name).split('/')[0]; if (!sources.includes(top)) sources.push(top); }
+    const meta = { id, name: B.name, opened: Date.now(), parts: B.compList.length, lines: B.rows.length, hasValues: B.hasValues, sources, hashes };
+    try {
+      await K.store.put(meta, files);
+      if (replaceId && replaceId !== id) await K.store.remove(replaceId);
+      S.savedId = id;
+    } catch (err) {
+      console.warn('[kicad-bom-map] could not remember this board:', err);
+      if (!S.storeWarned) { S.storeWarned = true; toast('This browser would not store the board for later (' + (err.name || err.message) + ').', 'warn'); }
+    }
+  }
+
+  const rtf = typeof Intl.RelativeTimeFormat === 'function' ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }) : null;
+  function ago(t) {
+    const s = (t - Date.now()) / 1000;
+    for (const [u, n] of [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]]) {
+      if (Math.abs(s) >= n) return rtf ? rtf.format(Math.round(s / n), u) : new Date(t).toLocaleDateString();
+    }
+    return 'just now';
+  }
+
+  async function renderRecent() {
+    const sec = $('recent');
+    let list = [];
+    try { if (K.store) list = await K.store.list(); } catch (e) { list = []; }
+    sec.hidden = !list.length;
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    $('recentList').innerHTML = list.map(m => {
+      const current = S.board && m.id === S.savedId;
+      return `<div class="recent-item${current ? ' current' : ''}">` +
+        `<button type="button" class="ri-open" data-id="${esc(m.id)}" title="${esc((m.sources || []).join('\n'))}">` +
+        `<span class="ri-name">${esc(m.name)}${current ? '<span class="tag">open now</span>' : ''}</span>` +
+        `<span class="ri-meta">${plural(m.parts, 'part')} · ${plural(m.lines, 'line')}${m.hasValues ? '' : ' · references only'} · opened ${esc(ago(m.opened))}</span>` +
+        `<span class="ri-src">${esc((m.sources || []).join(', '))}</span></button>` +
+        `<button type="button" class="ri-del" data-del="${esc(m.id)}" aria-label="Forget ${esc(m.name)}" title="Forget this board">` +
+        `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></div>`;
+    }).join('');
+  }
+
+  async function openRecent(id) {
+    setBusy(true);
+    try {
+      const files = await K.store.get(id);
+      if (!files) { toast('That board is no longer stored in this browser.', 'warn'); renderRecent(); return; }
+      ingest(files);
+    } catch (err) {
+      console.error(err);
+      toast('Could not reopen that board: ' + err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openGroup(g, keepView, opts) {
+    opts = opts || {};
     let B;
     try {
       B = K.buildBoard(g.files, g.name);
@@ -174,16 +254,19 @@
 
     const hint = $('bomHint');
     if (!B.compList.length) {
-      hint.innerHTML = 'No parts found. KiCad marks pads with their reference (R1, U3…) in the copper Gerbers when <b>netlist attributes</b> are on, which is the default. Turn it back on and re-plot, or drop a position file (<code>*-pos.csv</code>).';
+      hint.innerHTML = 'No parts found. KiCad marks pads with their reference (R1, U3…) in the copper Gerbers when <b>netlist attributes</b> are on, which is the default. Turn it back on and re-plot, or drop the <code>.kicad_pcb</code> or a position file (<code>*-pos.csv</code>).';
       hint.hidden = false;
     } else if (!B.hasValues) {
-      hint.innerHTML = 'Showing references only. Drop the position file (<code>*-pos.csv</code>) or a BOM <code>.csv</code> here to add values and footprints.';
+      hint.innerHTML = 'Showing references only. Gerbers don\'t carry part values: drop the <code>.kicad_pcb</code>, the position file (<code>*-pos.csv</code>) or a BOM <code>.csv</code> here to add them.';
       hint.hidden = false;
     } else hint.hidden = true;
 
     for (const w of B.warnings) console.warn('[kicad-bom-map]', w);
     if (B.warnings.length) toast(B.warnings[0] + (B.warnings.length > 1 ? ` (+${B.warnings.length - 1} more in the console)` : ''), 'warn', 7000);
     applyHash();
+    const replaceId = keepView ? S.savedId : null;
+    S.savedId = null;
+    if (opts.remember !== false) remember(g, B, replaceId);
   }
 
   // ---- BOM list -------------------------------------------------------------------
@@ -283,7 +366,7 @@
   function renderInfo() {
     const el = $('info');
     const B = S.board;
-    if (!B || !S.sel.refs.length) { el.hidden = true; return; }
+    if (!B || !S.sel.refs.length) { el.hidden = true; if (S.updateInsets) S.updateInsets(); return; }
     const comps = S.sel.refs.map(r => B.comps.get(r)).filter(Boolean);
     if (S.sel.primary && B.comps.has(S.sel.primary)) {
       const c = B.comps.get(S.sel.primary);
@@ -305,6 +388,7 @@
         `<div class="i-f"><span>Sides</span>${front ? front + ' front' : ''}${front && back ? ', ' : ''}${back ? back + ' back' : ''}</div>`;
     }
     el.hidden = false;
+    if (S.updateInsets) S.updateInsets();
   }
 
   // ---- search palette ------------------------------------------------------------
@@ -451,9 +535,7 @@
       toast('Saving works from the built single-file index.html (run build.py first).', 'warn', 6000);
       return;
     }
-    const files = S.group.files
-      .filter(f => f.cls.type !== 'ignore' && !(f.cls.type === 'gerber' && !DRAWN.has(f.cls.kind)))
-      .map(f => ({ name: K.baseName(f.name), text: f.text }));
+    const files = keptFiles(S.group).map(f => ({ name: K.baseName(f.name), text: f.text }));
     try {
       const payload = await K.gzipB64(JSON.stringify({ v: 1, name: S.board.name, files }));
       const re = /(<script id="kbm-data" type="application\/x-kbm">)[\s\S]*?(<\/script>)/;
@@ -478,7 +560,7 @@
     if (!raw) return false;
     try {
       const data = JSON.parse(await K.gunzipB64(raw));
-      ingest(data.files || []);
+      ingest(data.files || [], { remember: false });
       return true;
     } catch (err) {
       console.error(err);
@@ -500,7 +582,50 @@
     // file pickers and drag-and-drop
     $('pickFiles').onclick = () => $('fileInput').click();
     $('pickFolder').onclick = () => $('dirInput').click();
-    $('openBtn').onclick = () => $('fileInput').click();
+    $('openBtn').onclick = () => showDrop(true);
+    $('dropBack').onclick = () => showDrop(false);
+    $('recentList').addEventListener('click', async e => {
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        try { await K.store.remove(del.dataset.del); } catch (err) { toast('Could not forget that board: ' + err.message, 'error'); }
+        if (S.savedId === del.dataset.del) S.savedId = null;
+        renderRecent();
+        return;
+      }
+      const open = e.target.closest('.ri-open');
+      if (open) openRecent(open.dataset.id);
+    });
+    // "Forget all" asks for a second click instead of a blocking confirm().
+    const clearBtn = $('recentClear');
+    let clearTimer = 0;
+    clearBtn.onclick = async () => {
+      if (!clearBtn.classList.contains('armed')) {
+        clearBtn.classList.add('armed');
+        clearBtn.textContent = 'Click again to forget all';
+        clearTimer = setTimeout(() => { clearBtn.classList.remove('armed'); clearBtn.textContent = 'Forget all'; }, 3500);
+        return;
+      }
+      clearTimeout(clearTimer);
+      clearBtn.classList.remove('armed');
+      clearBtn.textContent = 'Forget all';
+      try { await K.store.clear(); } catch (err) { toast('Could not clear stored boards: ' + err.message, 'error'); }
+      S.savedId = null;
+      renderRecent();
+    };
+
+    // shortcut bar under the board (closeable; remembered per browser)
+    const setKeybar = on => {
+      $('keybar').hidden = !on;
+      $('keybarToggle').checked = on;
+      try { localStorage.setItem('kbm.keybar', on ? '1' : '0'); } catch (e) { /* storage blocked */ }
+    };
+    let keybarOn = true;
+    try { keybarOn = localStorage.getItem('kbm.keybar') !== '0'; } catch (e) { /* storage blocked */ }
+    $('keybar').hidden = !keybarOn;
+    $('keybarToggle').checked = keybarOn;
+    $('keybarClose').onclick = () => setKeybar(false);
+    $('keybarToggle').onchange = e => setKeybar(e.target.checked);
+    $('keybarMore').onclick = () => { $('help').hidden = false; };
     for (const id of ['fileInput', 'dirInput']) {
       $(id).onchange = e => {
         const list = [...e.target.files].map(f => ({ name: f.webkitRelativePath || f.name, file: f }));
@@ -581,7 +706,7 @@
         tip.hidden = !ref;
       }
       if (ref && e) {
-        const host = $('stage').getBoundingClientRect();
+        const host = $('view').getBoundingClientRect();
         let x = e.clientX - host.left + 14, y = e.clientY - host.top + 16;
         if (x + tip.offsetWidth > host.width - 8) x = e.clientX - host.left - tip.offsetWidth - 10;
         if (y + tip.offsetHeight > host.height - 8) y = e.clientY - host.top - tip.offsetHeight - 10;
@@ -608,11 +733,10 @@
     $('helpBtn').onclick = () => { $('help').hidden = false; };
     $('help').addEventListener('click', e => { if (e.target === $('help') || e.target.closest('.close')) $('help').hidden = true; });
     $('layerList').addEventListener('change', e => { const k = e.target.dataset.k; if (k) v.setVisible(k, e.target.checked); });
-    // Keep fits and fly-tos clear of the floating layers panel on wide screens.
+    // Keep fits and fly-tos clear of the right-hand panel column on wide screens.
     const updateInsets = () => {
-      const p = $('layers');
-      const open = !p.classList.contains('collapsed') && $('stage').clientWidth > 700;
-      v.setInsets({ r: open ? p.offsetWidth + 20 : 0 });
+      const used = !$('layers').classList.contains('collapsed') || !$('info').hidden;
+      v.setInsets({ r: used && $('stage').clientWidth > 700 ? $('sidePanels').offsetWidth + 20 : 0 });
     };
     $('layersToggle').onclick = () => {
       const p = $('layers');
@@ -668,6 +792,10 @@
     // keyboard
     document.addEventListener('keydown', e => {
       const mod = e.ctrlKey || e.metaKey;
+      if (!$('drop').hidden) {             // start screen is up: only Esc (back to the board)
+        if (e.key === 'Escape' && S.board && !isTyping(e)) showDrop(false);
+        return;
+      }
       if (mod && !e.altKey && (e.key === 'k' || e.key === 'K' || ((e.key === 'f' || e.key === 'F') && S.board))) {
         e.preventDefault();
         openPalette();

@@ -268,7 +268,49 @@ main {
 #splitter:hover::after, #splitter.active::after { width: 3px; background: var(--accent-line); }
 
 /* ---- board stage -------------------------------------------------------- */
-#stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--canvas); }
+#stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--canvas); }
+#view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+.keybar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 6px 0 14px;
+  background: #15181c;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #aeb6bf;
+  font-size: 12.5px;
+}
+.kb-items {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.kb-items::-webkit-scrollbar { display: none; }
+#stage { container-type: inline-size; }
+@container (max-width: 800px) { .kb-opt { display: none !important; } }
+.kb-items span { display: inline-flex; align-items: center; gap: 4px; }
+.kb-items span kbd:last-of-type { margin-right: 3px; }
+.keybar kbd { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07); color: #dfe3e8; }
+.kb-more, .kb-x {
+  border: 0;
+  background: transparent;
+  color: #aeb6bf;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.kb-more { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin-left: auto; font-size: 12.5px; }
+.kb-x { flex: none; width: 28px; height: 28px; display: grid; place-items: center; }
+.kb-more:hover, .kb-x:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.kb-toggle { display: flex; align-items: center; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--border); font-size: 13.5px; cursor: pointer; }
+.kb-toggle input { accent-color: var(--accent); margin: 0; }
 #canvas { display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #canvas.over-part { cursor: pointer; }
 #canvas.grabbing { cursor: grabbing; }
@@ -284,7 +326,20 @@ main {
   backdrop-filter: blur(8px);
 }
 .panel kbd { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: #a9b1bb; }
-.layers { top: 12px; right: 12px; width: 200px; padding: 2px 0 6px; }
+/* Right-hand column: layers on top, selection details underneath. */
+.side-panels {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 236px;
+  max-height: calc(100% - 44px);  /* leave room for the status line */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.side-panels > .panel { position: relative; pointer-events: auto; flex: none; }
+.layers { padding: 2px 0 6px; }
 .panel-h {
   all: unset;
   box-sizing: border-box;
@@ -311,7 +366,7 @@ main {
 .lyr i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); flex: none; }
 .lyr kbd { margin-left: auto; }
 
-.info { left: 12px; bottom: 38px; width: 270px; max-width: calc(100% - 24px); padding: 10px 12px 11px; font-size: 13px; }
+.side-panels > .info { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px 11px; font-size: 13px; }
 .i-head { display: flex; align-items: center; gap: 6px; }
 .i-ref { font: 700 16px var(--mono); margin-right: 2px; }
 .info .tag { background: rgba(255, 255, 255, 0.08); color: #b8c0c9; }
@@ -423,7 +478,68 @@ body.dragging .drop-target { border-color: var(--accent); background: var(--acce
   text-align: left;
 }
 .chooser button:hover { border-color: var(--accent-line); background: var(--accent-soft); }
-.chooser button span { color: var(--muted); font-size: 12.5px; }
+.chooser button > span { color: var(--muted); font-size: 12.5px; text-align: right; }
+.chooser .ch-main { display: grid; gap: 1px; min-width: 0; text-align: left; color: var(--text); font-size: 14px; }
+.chooser .ch-dir { color: var(--faint); font: 12px var(--mono); overflow-wrap: anywhere; }
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 18px -4px;
+  padding: 5px 10px 5px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 550;
+}
+.back:hover { color: var(--text); border-color: var(--border-strong); }
+.back span { color: var(--text); }
+.recent { margin-top: 22px; }
+.recent-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.recent-h h2 { font-size: 14px; font-weight: 650; margin: 0; }
+.link { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 12.5px; padding: 2px 4px; border-radius: 4px; }
+.link:hover { color: var(--text); text-decoration: underline; }
+.link.armed { color: #d63b3b; font-weight: 600; }
+.recent-list { display: grid; gap: 6px; }
+.recent-item {
+  display: flex;
+  align-items: stretch;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.recent-item:hover, .recent-item.current { border-color: var(--accent-line); }
+.ri-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.ri-open:hover { background: var(--accent-soft); }
+.ri-name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ri-meta { color: var(--muted); font-size: 12.5px; }
+.ri-src { color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ri-del {
+  flex: none;
+  width: 42px;
+  border: 0;
+  border-left: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.ri-del:hover { background: var(--hover); color: var(--text); }
+.recent-note { margin: 8px 2px 0; color: var(--faint); font-size: 12px; }
 .howto { margin-top: 20px; color: var(--muted); font-size: 13.5px; }
 .howto summary { cursor: pointer; color: var(--text); font-weight: 550; }
 .howto ul { padding-left: 18px; margin: 10px 0 0; }
@@ -494,7 +610,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
 .toasts {
   position: fixed;
   left: 50%;
-  bottom: 20px;
+  bottom: 52px;
   transform: translateX(-50%);
   z-index: 70;
   display: grid;
@@ -532,9 +648,10 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr); }
   #stage { order: -1; }
   #splitter { display: none; }
+  .keybar { display: none; }
   #side { border-top: 1px solid var(--border); }
-  .layers { width: 172px; top: 8px; right: 8px; }
-  .info { left: 8px; bottom: 30px; width: 220px; padding: 8px 10px; }
+  .side-panels { width: 180px; top: 8px; right: 8px; gap: 8px; max-height: calc(100% - 34px); }
+  .side-panels > .info { padding: 8px 10px; }
   .info .i-f, .info .i-nets { display: none; }
   .status { right: 8px; bottom: 6px; }
 }
@@ -584,7 +701,9 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     </aside>
     <div id="splitter" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
     <section id="stage">
+      <div id="view">
       <canvas id="canvas" aria-label="Board view"></canvas>
+      <div id="sidePanels" class="side-panels">
       <div id="layers" class="panel layers">
         <button type="button" id="layersToggle" class="panel-h" aria-expanded="true">
           <span>Layers</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
@@ -592,31 +711,52 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
         <div id="layerList"></div>
       </div>
       <div id="info" class="panel info" hidden></div>
+      </div>
       <div id="status" class="status"></div>
       <div id="tip" class="tip" hidden></div>
+      </div>
+      <div id="keybar" class="keybar" role="note" aria-label="Keyboard shortcuts">
+        <div class="kb-items">
+          <span><kbd>/</kbd>Find</span>
+          <span><kbd>↓</kbd><kbd>↑</kbd>Next / prev line</span>
+          <span><kbd>Z</kbd>Zoom to part</span>
+          <span class="kb-opt"><kbd>F</kbd>Fit</span>
+          <span><kbd>B</kbd>Flip</span>
+          <span><kbd>T</kbd>Traces</span>
+          <span class="kb-opt"><kbd>S</kbd>Silk</span>
+          <span class="kb-opt"><kbd>Esc</kbd>Clear</span>
+          <button type="button" id="keybarMore" class="kb-more">More <kbd>?</kbd></button>
+        </div>
+        <button type="button" id="keybarClose" class="kb-x" aria-label="Hide the shortcut bar" title="Hide (bring it back from the keyboard button, top right)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+      </div>
     </section>
   </main>
 
   <div id="drop" class="drop-screen" hidden>
     <div class="drop-card">
+      <button type="button" id="dropBack" class="back" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5"/></svg>Back to <span></span></button>
       <h1>Find every part on your board</h1>
-      <p class="lede">Drop the fabrication files you send to the board house. You get the layout with a clickable bill of materials beside it. Nothing is uploaded; it all runs in this page.</p>
+      <p class="lede">Drop your KiCad board file (<code>.kicad_pcb</code>) or the Gerbers you send to the board house. You get the layout with a clickable bill of materials beside it. Nothing is uploaded; it all runs in this page.</p>
       <div class="drop-target">
         <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 31V11M16 19l8-8 8 8"/><path d="M9 29v6a4 4 0 0 0 4 4h22a4 4 0 0 0 4-4v-6"/></svg>
-        <div class="dt-main">Drop a gerber <b>.zip</b>, a folder, or files</div>
+        <div class="dt-main">Drop a <b>.kicad_pcb</b>, a gerber <b>.zip</b>, or a project folder</div>
         <div class="btns">
           <button type="button" id="pickFiles" class="primary">Choose files…</button>
           <button type="button" id="pickFolder">Choose folder…</button>
         </div>
       </div>
       <div id="chooser" class="chooser" hidden></div>
+      <section id="recent" class="recent" hidden>
+        <div class="recent-h"><h2>Recent boards</h2><button type="button" id="recentClear" class="link">Forget all</button></div>
+        <div id="recentList" class="recent-list"></div>
+        <p class="recent-note">Remembered in this browser only, for this web address. Nothing leaves your computer.</p>
+      </section>
       <details class="howto">
         <summary>What files does it use?</summary>
         <ul>
-          <li><b>Copper, silkscreen, Edge.Cuts and drill files</b> draw the board.</li>
-          <li><b>Parts come from the copper layers.</b> KiCad tags each pad with its reference (R1, U3…) when <i>Include netlist attributes</i> is checked in the Plot dialog. It is on by default.</li>
-          <li><b>Values and footprints</b> come from the position file (<code>*-pos.csv</code>, File → Fabrication Outputs → Component Placement) or a BOM <code>.csv</code>. Drop them with the gerbers or afterwards.</li>
-          <li>Courtyard or component-placement Gerbers (<code>*-top-pos.gbr</code>) add part outlines.</li>
+          <li><b>The <code>.kicad_pcb</code> on its own is enough</b>: layout, references, values, footprints, DNP flags and part fields all come from it. Add the <code>.kicad_pro</code> too if your silkscreen uses text variables like <code>${VERSION}</code>.</li>
+          <li><b>Or use Gerbers.</b> Copper, silkscreen, Edge.Cuts and drill files draw the board, and KiCad tags each pad with its reference (R1, U3…) as long as <i>Include netlist attributes</i> is checked when plotting (the default). Gerbers don't carry values; add the <code>.kicad_pcb</code>, the position file (<code>*-pos.csv</code>) or a BOM <code>.csv</code> for those, with the Gerbers or afterwards.</li>
+          <li>With both, the Gerbers are drawn (they're exactly what the fab sees) and the <code>.kicad_pcb</code> supplies the part data.</li>
         </ul>
       </details>
     </div>
@@ -651,6 +791,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
         <dt>Click / Shift-click</dt><dd>Select a part on the board / add it to the selection</dd>
         <dt>Double-click</dt><dd>Zoom to a part (on the board or in the BOM)</dd>
       </dl>
+      <label class="kb-toggle"><input type="checkbox" id="keybarToggle" checked> Show the shortcut bar below the board</label>
     </div>
   </div>
 
@@ -733,6 +874,13 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       } else out.push(tok);
     }
     return out;
+  };
+
+  // Cheap content fingerprint (FNV-1a + length); only used to spot duplicates.
+  K.hashText = function (s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, '0') + s.length.toString(16);
   };
 
   K.fpShort = fp => String(fp || '').replace(/^.*:/, '');
@@ -1496,6 +1644,567 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
 })(globalThis.KBM = globalThis.KBM || {});
 </script>
 <script>
+/* KiCad BOM Map — reads a .kicad_pcb file (KiCad 5 through 10) directly.
+ *
+ * Produces the same layer geometry the Gerber parser does (flashes, round-capped
+ * polylines, polygons, plus 'T' text objects), drill holes, and one record per
+ * footprint with its reference, value, footprint, side, fields and DNP flags.
+ * Coordinates are converted to the Gerber convention: millimetres, Y up.
+ */
+(function (K) {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const D2R = Math.PI / 180;
+  const NO_ATTR = Object.freeze({});
+
+  // ---- S-expression reader ----------------------------------------------------
+  // Lists become arrays: (at 1 2 90) -> ['at', '1', '2', '90']. Quoted strings are
+  // unescaped; everything stays a string and is converted where needed.
+  function parseSexpr(text) {
+    let i = 0;
+    const n = text.length;
+    const stack = [];
+    let cur = null, root = null;
+    while (i < n) {
+      const c = text.charCodeAt(i);
+      if (c === 40) {                       // (
+        const node = [];
+        if (cur) { cur.push(node); stack.push(cur); } else root = node;
+        cur = node;
+        i++;
+      } else if (c === 41) {                // )
+        cur = stack.pop() || cur;
+        i++;
+      } else if (c <= 32) {
+        i++;
+      } else if (c === 34) {                // "
+        let s = '';
+        i++;
+        while (i < n) {
+          const ch = text[i];
+          if (ch === '\\') {
+            const nx = text[i + 1];
+            s += nx === 'n' ? '\n' : nx === 't' ? '\t' : nx;
+            i += 2;
+          } else if (ch === '"') { i++; break; }
+          else { s += ch; i++; }
+        }
+        if (cur) cur.push(s);
+      } else {
+        const st = i;
+        while (i < n) {
+          const ch = text.charCodeAt(i);
+          if (ch <= 32 || ch === 40 || ch === 41) break;
+          i++;
+        }
+        if (cur) cur.push(text.slice(st, i));
+      }
+    }
+    return root;
+  }
+  const child = (node, name) => {
+    if (!node) return null;
+    for (let i = 1; i < node.length; i++) { const c = node[i]; if (Array.isArray(c) && c[0] === name) return c; }
+    return null;
+  };
+  const children = (node, name) => node ? node.filter((c, i) => i > 0 && Array.isArray(c) && c[0] === name) : [];
+  const hasAtom = (node, atom) => !!node && node.some((c, i) => i > 0 && c === atom);
+  const num = (node, i, d) => { const v = node ? parseFloat(node[i]) : NaN; return isFinite(v) ? v : (d === undefined ? 0 : d); };
+  const val = (node, name) => { const c = child(node, name); return c ? c[1] : undefined; };
+  const yes = v => v === undefined ? false : !/^(no|false|none)$/.test(v);
+
+  // ---- geometry helpers ---------------------------------------------------------
+  const ARC_TOL = 0.0025, MAX_SEG = Math.PI / 36;
+  const segs = (r, sweep) => r > 1e-9 ? Math.max(1, Math.min(2000, Math.ceil(Math.abs(sweep) / Math.min(MAX_SEG, 2 * Math.acos(Math.max(-1, 1 - ARC_TOL / r)))))) : 1;
+  function arcPts(out, cx, cy, r, a0, sw, skipFirst) {
+    const n = segs(r, sw);
+    for (let k = skipFirst ? 1 : 0; k <= n; k++) { const a = a0 + sw * k / n; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    return out;
+  }
+  // Arc through three points (any frame); returns flat points from p0 to p2.
+  function arc3(x0, y0, xm, ym, x1, y1, out) {
+    out = out || [];
+    const d = 2 * (x0 * (ym - y1) + xm * (y1 - y0) + x1 * (y0 - ym));
+    if (Math.abs(d) < 1e-12) { out.push(x0, y0, x1, y1); return out; }
+    const s0 = x0 * x0 + y0 * y0, sm = xm * xm + ym * ym, s1 = x1 * x1 + y1 * y1;
+    const cx = (s0 * (ym - y1) + sm * (y1 - y0) + s1 * (y0 - ym)) / d;
+    const cy = (s0 * (x1 - xm) + sm * (x0 - x1) + s1 * (xm - x0)) / d;
+    const r = Math.hypot(x0 - cx, y0 - cy);
+    const a0 = Math.atan2(y0 - cy, x0 - cx), am = Math.atan2(ym - cy, xm - cx), a1 = Math.atan2(y1 - cy, x1 - cx);
+    const norm = a => { while (a < 0) a += TAU; while (a >= TAU) a -= TAU; return a; };
+    let sw = norm(a1 - a0);
+    if (norm(am - a0) > sw) sw -= TAU;      // mid not on the CCW path -> go clockwise
+    arcPts(out, cx, cy, r, a0, sw);
+    out[out.length - 2] = x1; out[out.length - 1] = y1;
+    return out;
+  }
+  function circleRing(cx, cy, r) { return arcPts([], cx, cy, r, 0, TAU).slice(0, -2); }
+  function bezier(p, out) {
+    out = out || [];
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = p;
+    const n = 24;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, u = 1 - t;
+      out.push(u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+        u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3);
+    }
+    return out;
+  }
+  // Rectangle centred on the origin with per-corner rounding or chamfering (Y down).
+  function rectRing(w, h, r, c, corners) {
+    const x0 = -w / 2, y0 = -h / 2, x1 = w / 2, y1 = h / 2, out = [];
+    const spec = [
+      ['top_left', x0, y0, x0, y0 + c, x0 + c, y0, x0 + r, y0 + r, Math.PI],
+      ['top_right', x1, y0, x1 - c, y0, x1, y0 + c, x1 - r, y0 + r, 1.5 * Math.PI],
+      ['bottom_right', x1, y1, x1, y1 - c, x1 - c, y1, x1 - r, y1 - r, 0],
+      ['bottom_left', x0, y1, x0 + c, y1, x0, y1 - c, x0 + r, y1 - r, 0.5 * Math.PI],
+    ];
+    for (const [name, px, py, ax, ay, bx, by, cx, cy, a0] of spec) {
+      if (c > 0 && corners && corners.has(name)) out.push(ax, ay, bx, by);
+      else if (r > 0) arcPts(out, cx, cy, r, a0, Math.PI / 2);
+      else out.push(px, py);
+    }
+    return out;
+  }
+  // Capsule (round-capped segment) as a polygon.
+  function capsule(x1, y1, x2, y2, w) {
+    const a = Math.atan2(y2 - y1, x2 - x1), r = w / 2;
+    const out = [];
+    arcPts(out, x2, y2, r, a - Math.PI / 2, Math.PI);
+    arcPts(out, x1, y1, r, a + Math.PI / 2, Math.PI);
+    return out;
+  }
+  const { orient } = K._gerberInternals;
+
+  // ---- text ----------------------------------------------------------------------
+  function textStyle(node) {
+    const eff = child(node, 'effects');
+    const font = child(eff, 'font');
+    const size = child(font, 'size');
+    const h = size ? num(size, 1, 1) : 1, w = size ? num(size, 2, h) : h;
+    const thick = child(font, 'thickness') ? num(child(font, 'thickness'), 1) : h * 0.15;
+    const bold = hasAtom(font, 'bold') || yes(val(font, 'bold'));
+    const just = child(eff, 'justify') || [];
+    const hidden = hasAtom(eff, 'hide') || hasAtom(node, 'hide') || yes(val(node, 'hide')) || yes(val(eff, 'hide'));
+    return {
+      h, w, thick, bold, hidden,
+      hj: just.includes('left') ? 'left' : just.includes('right') ? 'right' : 'center',
+      vj: just.includes('top') ? 'top' : just.includes('bottom') ? 'bottom' : 'center',
+      mirror: just.includes('mirror'),
+    };
+  }
+
+  K.parseKicadPcb = function (text, opts) {
+    opts = opts || {};
+    const root = parseSexpr(text);
+    if (!root || (root[0] !== 'kicad_pcb')) throw new Error('not a KiCad board file');
+    const R = { layers: [], drills: [], footprints: [], warnings: [], title: '' };
+    const slots = new Map();
+
+    // copper stack order (F, In1..n, B)
+    const cuNames = [];
+    for (const l of children(root, 'layers')[0] || []) {
+      if (Array.isArray(l) && /^(F|B|In\d+)\.Cu$/.test(l[1])) cuNames.push(l[1]);
+    }
+    const inner = cuNames.filter(n => /^In/.test(n)).sort((a, b) => parseInt(a.slice(2), 10) - parseInt(b.slice(2), 10));
+    const stack = ['F.Cu', ...inner, 'B.Cu'];
+
+    function slotOf(name) {
+      if (!name) return null;
+      let kind, side = null, idx = 0, m;
+      if (name === 'F.Cu') { kind = 'copper'; side = 'F'; idx = 1; }
+      else if (name === 'B.Cu') { kind = 'copper'; side = 'B'; }
+      else if ((m = name.match(/^In(\d+)\.Cu$/))) { kind = 'copper'; side = 'I'; idx = +m[1] + 1; }
+      else if ((m = name.match(/^([FB])\.(SilkS|Silkscreen)$/))) { kind = 'silk'; side = m[1]; }
+      else if ((m = name.match(/^([FB])\.Fab$/))) { kind = 'fab'; side = m[1]; }
+      else if ((m = name.match(/^([FB])\.(CrtYd|Courtyard)$/))) { kind = 'courtyard'; side = m[1]; }
+      else if (name === 'Edge.Cuts') kind = 'edge';
+      else return null;
+      const key = kind + ':' + (side || '') + ':' + idx;
+      let L = slots.get(key);
+      if (!L) {
+        L = { kind, side, idx, g: { name: name, attrs: {}, objects: [], hasClear: false, bb: null, warnings: [] } };
+        slots.set(key, L);
+      }
+      return L;
+    }
+    const layerNames = node => {
+      const ls = child(node, 'layers');
+      const out = ls ? ls.slice(1) : [];
+      const l = val(node, 'layer');
+      if (l) out.push(l);
+      const exp = [];
+      for (const n of out) {
+        if (n === '*.Cu') exp.push(...stack);
+        else if (n === 'F&B.Cu') exp.push('F.Cu', 'B.Cu');
+        else exp.push(n);
+      }
+      return exp;
+    };
+    const netOf = node => { const n = child(node, 'net'); return n ? String(n[n.length - 1]) : ''; };
+    const width = node => {
+      const st = child(node, 'stroke');
+      if (st) return num(child(st, 'width'), 1);
+      return num(child(node, 'width'), 1);
+    };
+    const filled = node => { const f = val(node, 'fill'); return f === 'solid' || f === 'yes'; };
+
+    // project / title-block variables for ${...} substitution
+    const vars = Object.assign({}, opts.vars || {});
+    const tb = child(root, 'title_block');
+    if (tb) {
+      vars.TITLE = val(tb, 'title') || ''; vars.ISSUE_DATE = val(tb, 'date') || ''; vars.REVISION = val(tb, 'rev') || '';
+      vars.COMPANY = val(tb, 'company') || '';
+      for (const c of children(tb, 'comment')) vars['COMMENT' + c[1]] = c[2] || '';
+      R.title = vars.TITLE;
+    }
+    const subst = (s, local) => String(s).replace(/\$\{([^}]+)\}/g, (m, k) => {
+      const key = k.toUpperCase();
+      let v = local && local[key] !== undefined ? local[key] : vars[k] !== undefined ? vars[k] : vars[key];
+      if (typeof v === 'string' && /\$\{/.test(v) && v !== s) v = subst(v, local);
+      return v === undefined ? m : v;
+    });
+
+    // ---- emitters --------------------------------------------------------------
+    const apCache = new Map();
+    function aperture(key, shapes, kind, d, fn) {
+      let ap = apCache.get(key);
+      if (ap) return ap;
+      const bb = K.bbNew();
+      for (const s of shapes) {
+        if (s.t === 'c') { K.bbAddPt(bb, s.x - s.r, s.y - s.r); K.bbAddPt(bb, s.x + s.r, s.y + s.r); }
+        else for (let i = 0; i < s.rings[0].length; i += 2) K.bbAddPt(bb, s.rings[0][i], s.rings[0][i + 1]);
+      }
+      ap = { kind, d, shapes, bb: K.bbOk(bb) ? bb : [0, 0, 0, 0], fn, fnv: [fn] };
+      ap.minDim = Math.min(ap.bb[2] - ap.bb[0], ap.bb[3] - ap.bb[1]);
+      apCache.set(key, ap);
+      return ap;
+    }
+    const push = (L, o) => { o.pol = 'D'; if (!o.to) o.to = NO_ATTR; L.g.objects.push(o); };
+    function emitPolyline(L, pts, w, to, closed) {
+      if (pts.length < 4) return;
+      if (closed) pts.push(pts[0], pts[1]);
+      push(L, { k: 'L', pts, w: Math.max(0, w), to });
+    }
+    function emitPoly(L, ring, to, reg) {
+      if (ring.length < 6) return;
+      push(L, { k: 'P', rings: [orient(ring, true)], reg: !!reg, fn: reg ? 'Conductor' : undefined, to });
+    }
+
+    // A graphic item (fp_* in footprint-local coordinates via xf, gr_* via identity).
+    function graphic(node, xf, to) {
+      const type = node[0].replace(/^(fp|gr)_/, '');
+      const L = slotOf(val(node, 'layer'));
+      if (!L) return;
+      const w = width(node), fill = filled(node);
+      const P = (nm) => { const c = child(node, nm); return c ? xf(num(c, 1), num(c, 2)) : null; };
+      switch (type) {
+        case 'line': { const a = P('start'), b = P('end'); if (a && b) emitPolyline(L, [a[0], a[1], b[0], b[1]], w, to); break; }
+        case 'arc': {
+          const a = P('start'), m = P('mid'), b = P('end');
+          if (a && m && b) emitPolyline(L, arc3(a[0], a[1], m[0], m[1], b[0], b[1]), w, to);
+          else if (child(node, 'angle')) {               // KiCad 5: start = centre, end = arc start
+            const c0 = child(node, 'start'), e0 = child(node, 'end');
+            const cx = num(c0, 1), cy = num(c0, 2), sx = num(e0, 1), sy = num(e0, 2);
+            const r = Math.hypot(sx - cx, sy - cy), a0 = Math.atan2(sy - cy, sx - cx), sw = num(child(node, 'angle'), 1) * D2R;
+            const local = arcPts([], cx, cy, r, a0, sw), pts = [];
+            for (let i = 0; i < local.length; i += 2) pts.push(...xf(local[i], local[i + 1]));
+            emitPolyline(L, pts, w, to);
+          }
+          break;
+        }
+        case 'circle': {
+          const c0 = child(node, 'center'), e0 = child(node, 'end');
+          if (!c0 || !e0) break;
+          const cx = num(c0, 1), cy = num(c0, 2), r = Math.hypot(num(e0, 1) - cx, num(e0, 2) - cy);
+          const local = circleRing(cx, cy, fill ? r + w / 2 : r), pts = [];
+          for (let i = 0; i < local.length; i += 2) pts.push(...xf(local[i], local[i + 1]));
+          if (fill) emitPoly(L, pts, to); else emitPolyline(L, pts, w, to, true);
+          break;
+        }
+        case 'rect': {
+          const s0 = child(node, 'start'), e0 = child(node, 'end');
+          if (!s0 || !e0) break;
+          const x0 = num(s0, 1), y0 = num(s0, 2), x1 = num(e0, 1), y1 = num(e0, 2);
+          const pts = [...xf(x0, y0), ...xf(x1, y0), ...xf(x1, y1), ...xf(x0, y1)];
+          if (fill) emitPoly(L, pts.slice(), to);
+          if (!fill || w > 0) emitPolyline(L, pts, w, to, true);
+          break;
+        }
+        case 'poly': {
+          const pts = ptsOf(child(node, 'pts'), xf);
+          if (fill) emitPoly(L, pts.slice(), to);
+          if (!fill || w > 0) emitPolyline(L, pts, w, to, true);
+          break;
+        }
+        case 'curve': case 'bezier': {
+          const raw = (child(node, 'pts') || []).filter(Array.isArray).map(p => xf(num(p, 1), num(p, 2)));
+          if (raw.length === 4) emitPolyline(L, bezier(raw.flat()), w, to);
+          break;
+        }
+        default: break;
+      }
+    }
+    function ptsOf(pts, xf) {
+      const out = [];
+      for (const p of (pts || []).slice(1)) {
+        if (!Array.isArray(p)) continue;
+        if (p[0] === 'xy') out.push(...xf(num(p, 1), num(p, 2)));
+        else if (p[0] === 'arc') {
+          const a = child(p, 'start'), m = child(p, 'mid'), b = child(p, 'end');
+          if (a && m && b) {
+            const A = xf(num(a, 1), num(a, 2)), M = xf(num(m, 1), num(m, 2)), B = xf(num(b, 1), num(b, 2));
+            arc3(A[0], A[1], M[0], M[1], B[0], B[1], out);
+          }
+        }
+      }
+      return out;
+    }
+    function emitText(node, str, x, y, angle, to, local, keepUpright) {
+      const st = textStyle(node);
+      if (st.hidden) return;
+      const L = slotOf(val(node, 'layer'));
+      if (!L) return;
+      str = subst(str, local);
+      if (!str.trim()) return;
+      if (keepUpright) { while (angle > 90) angle -= 180; while (angle <= -90) angle += 180; }
+      push(L, { k: 'T', x, y, text: str, lines: str.split('\n'), h: st.h, w: st.w, thick: st.thick, bold: st.bold, angle, mirror: st.mirror, hj: st.hj, vj: st.vj, to });
+    }
+
+    // ---- pads ---------------------------------------------------------------------
+    function padShapes(pad, ang, ox, oy) {
+      const shape = pad[3];
+      const size = child(pad, 'size');
+      const w = num(size, 1), h = num(size, 2, w);
+      // pad-local (Y down) -> aperture-local (Y up), rotated by the absolute pad angle
+      const r = ang * D2R, c = Math.cos(r), s = Math.sin(r);
+      const T = (u, v) => { u += ox; v += oy; return [u * c + v * s, -(v * c - u * s)]; };
+      const ring = flat => { const out = []; for (let i = 0; i < flat.length; i += 2) out.push(...T(flat[i], flat[i + 1])); return { t: 'p', rings: [orient(out, true)] }; };
+      const circ = (u, v, rad) => { const p = T(u, v); return { t: 'c', x: p[0], y: p[1], r: rad }; };
+      const shapes = [];
+      const baseRect = () => {
+        const rr = (val(pad, 'roundrect_rratio') !== undefined ? +val(pad, 'roundrect_rratio') : 0) * Math.min(w, h);
+        const chamfer = child(pad, 'chamfer');
+        const cr = (val(pad, 'chamfer_ratio') !== undefined ? +val(pad, 'chamfer_ratio') : 0) * Math.min(w, h);
+        return ring(rectRing(w, h, shape === 'roundrect' ? rr : 0, cr, chamfer ? new Set(chamfer.slice(1)) : null));
+      };
+      switch (shape) {
+        case 'circle': shapes.push(circ(0, 0, w / 2)); break;
+        case 'oval': shapes.push(ring(rectRing(w, h, Math.min(w, h) / 2, 0, null))); break;
+        case 'trapezoid': {
+          const dl = child(pad, 'rect_delta');
+          const tx = num(dl, 1) / 2, ty = num(dl, 2) / 2, hx = w / 2, hy = h / 2;
+          shapes.push(ring([-hx - ty, hy + tx, -hx + ty, -hy - tx, hx - ty, -hy + tx, hx + ty, hy - tx]));
+          break;
+        }
+        case 'custom': {
+          const opt = child(pad, 'options');
+          if (val(opt, 'anchor') === 'circle') shapes.push(circ(0, 0, w / 2));
+          else shapes.push(ring(rectRing(w, h, 0, 0, null)));
+          for (const p of (child(pad, 'primitives') || []).slice(1)) {
+            if (!Array.isArray(p)) continue;
+            const pw = width(p), pf = filled(p) || p[0] === 'gr_poly';
+            const pt = nm => { const q = child(p, nm); return q ? [num(q, 1), num(q, 2)] : null; };
+            if (p[0] === 'gr_poly') {
+              const pts = []; for (const q of (child(p, 'pts') || []).slice(1)) if (Array.isArray(q) && q[0] === 'xy') pts.push(num(q, 1), num(q, 2));
+              if (pts.length >= 6) shapes.push(ring(pts));
+            } else if (p[0] === 'gr_line') {
+              const a = pt('start'), b = pt('end');
+              if (a && b && pw > 0) shapes.push(ring(capsule(a[0], a[1], b[0], b[1], pw)));
+            } else if (p[0] === 'gr_circle') {
+              const a = pt('center'), b = pt('end');
+              if (a && b) shapes.push(circ(a[0], a[1], Math.hypot(b[0] - a[0], b[1] - a[1]) + (pf ? pw / 2 : 0)));
+            } else if (p[0] === 'gr_rect') {
+              const a = pt('start'), b = pt('end');
+              if (a && b) shapes.push(ring([a[0], a[1], b[0], a[1], b[0], b[1], a[0], b[1]]));
+            } else if (p[0] === 'gr_arc') {
+              const a = pt('start'), m = pt('mid'), b = pt('end');
+              if (a && m && b && pw > 0) {
+                const pl = arc3(a[0], a[1], m[0], m[1], b[0], b[1]);
+                for (let i = 2; i < pl.length; i += 2) shapes.push(ring(capsule(pl[i - 2], pl[i - 1], pl[i], pl[i + 1], pw)));
+              }
+            }
+          }
+          break;
+        }
+        default: shapes.push(baseRect()); break;       // rect, roundrect (+ chamfer)
+      }
+      return { shapes, w, h };
+    }
+
+    // ---- footprints -------------------------------------------------------------
+    const drill = { name: 'board drills', holes: [], slots: [], bb: null };
+    let warnedPadstack = false;
+    for (const fp of root.slice(1)) {
+      if (!Array.isArray(fp) || (fp[0] !== 'footprint' && fp[0] !== 'module')) continue;
+      const at = child(fp, 'at');
+      const fx = num(at, 1), fy = num(at, 2), fa = num(at, 3);
+      const fr = fa * D2R, fc = Math.cos(fr), fs = Math.sin(fr);
+      const xf = (lx, ly) => [fx + lx * fc + ly * fs, -(fy + ly * fc - lx * fs)];
+      const side = /^B\./.test(val(fp, 'layer') || '') ? 'B' : 'F';
+      const lib = typeof fp[1] === 'string' ? fp[1] : '';
+
+      // reference, value and fields (KiCad 8+ properties, or KiCad 5-7 fp_text)
+      let ref = '', value = '';
+      const fields = {};
+      for (const p of children(fp, 'property')) {
+        const k = p[1], v = p[2];
+        if (k === 'Reference') ref = v;
+        else if (k === 'Value') value = v;
+        else if (typeof v === 'string' && v && !/^(Footprint|Datasheet|ki_|Sheetfile|Sheetname)/i.test(k)) fields[k] = v;
+      }
+      for (const t of children(fp, 'fp_text')) {
+        if (t[1] === 'reference' && !ref) ref = t[2];
+        if (t[1] === 'value' && !value) value = t[2];
+      }
+      const attr = child(fp, 'attr') || [];
+      const local = { REFERENCE: ref, VALUE: value, FOOTPRINT_NAME: lib.replace(/^.*:/, ''), FOOTPRINT_LIBRARY: lib.replace(/:.*$/, '') };
+      const refOk = ref && !/[*?]/.test(ref) && ref !== '~';
+      const cTo = refOk ? { '.C': [ref] } : NO_ATTR;
+
+      for (const item of fp.slice(1)) {
+        if (!Array.isArray(item)) continue;
+        const tag = item[0];
+        if (tag === 'property') {
+          const a = child(item, 'at');
+          if (!a || !val(item, 'layer')) continue;
+          const p = xf(num(a, 1), num(a, 2));
+          emitText(item, item[2] || '', p[0], p[1], num(a, 3, 0), cTo, local, true);
+        } else if (tag === 'fp_text') {
+          const a = child(item, 'at');
+          if (!a) continue;
+          const p = xf(num(a, 1), num(a, 2));
+          const s = item[1] === 'reference' ? '${REFERENCE}' : item[1] === 'value' ? '${VALUE}' : item[2];
+          emitText(item, item[1] === 'user' ? item[2] : s, p[0], p[1], num(a, 3, 0), cTo, local, true);
+        } else if (/^fp_(line|arc|circle|rect|poly|curve)$/.test(tag)) {
+          graphic(item, xf, cTo);
+        } else if (tag === 'zone') {
+          zone(item);
+        } else if (tag === 'pad') {
+          const type = item[2];
+          const pa = child(item, 'at');
+          const pp = xf(num(pa, 1), num(pa, 2));
+          const pang = num(pa, 3, 0);
+          const dr = child(item, 'drill');
+          const off = child(dr, 'offset');
+          const ox = off ? num(off, 1) : 0, oy = off ? num(off, 2) : 0;
+          if (child(item, 'padstack') && !warnedPadstack) { warnedPadstack = true; R.warnings.push('Per-layer pad stacks are drawn with their front shape on every layer.'); }
+          // copper sits at the pad position plus the (pad-rotated) drill offset
+          const { shapes, w, h } = padShapes(item, pang, 0, 0);
+          const pr = pang * D2R, pc = Math.cos(pr), ps = Math.sin(pr);
+          const sx = pp[0] + ox * pc + oy * ps, sy = pp[1] - (oy * pc - ox * ps);
+          const net = netOf(item);
+          const pinfn = val(item, 'pinfunction') || '';
+          const pin = typeof item[1] === 'string' ? item[1] : '';
+          const to = refOk ? { '.P': [ref, pin, pinfn], '.N': [net] } : { '.N': [net] };
+          const fn = type === 'smd' ? 'SMDPad,CuDef' : type === 'np_thru_hole' ? 'NonConductor' : 'ComponentPad';
+          // drill hole
+          let drillD = 0;
+          if (dr && (type === 'thru_hole' || type === 'np_thru_hole')) {
+            const plated = type === 'thru_hole';
+            if (dr[1] === 'oval') {
+              const dw = num(dr, 2), dh = num(dr, 3, dw);
+              const r = pang * D2R, c = Math.cos(r), s = Math.sin(r);
+              const L2 = Math.abs(dw - dh) / 2, ux = dw > dh ? L2 : 0, uy = dw > dh ? 0 : L2;
+              const ax = ux * c + uy * s, ay = -(uy * c - ux * s);
+              drill.slots.push({ x1: pp[0] - ax, y1: pp[1] - ay, x2: pp[0] + ax, y2: pp[1] + ay, d: Math.min(dw, dh), plated });
+              drillD = Math.min(dw, dh);
+            } else {
+              drillD = num(dr, 1);
+              if (drillD > 0) drill.holes.push({ x: pp[0], y: pp[1], d: drillD, plated });
+            }
+          }
+          if (type === 'np_thru_hole' && Math.max(w, h) <= drillD + 1e-6) continue;   // bare hole, no copper
+          const key = JSON.stringify([item[3], w, h, pang, val(item, 'roundrect_rratio'), val(item, 'chamfer_ratio'),
+            child(item, 'chamfer'), child(item, 'rect_delta'), item[3] === 'custom' ? child(item, 'primitives') : 0, child(item, 'options')]);
+          const simpleCircle = item[3] === 'circle';
+          const ap = aperture(key, shapes, simpleCircle ? 'C' : 'M', simpleCircle ? w : 0, fn);
+          for (const ln of layerNames(item)) {
+            const L = slotOf(ln);
+            if (L && L.kind === 'copper') push(L, { k: 'F', ap, x: sx, y: sy, fn, to });
+          }
+        }
+      }
+      if (refOk) {
+        R.footprints.push({
+          ref, value: value === '~' ? '' : value, footprint: lib, side, x: fx, y: -fy, rot: fa, fields,
+          dnp: hasAtom(attr, 'dnp'), excludeBom: hasAtom(attr, 'exclude_from_bom') || hasAtom(attr, 'virtual'),
+          boardOnly: hasAtom(attr, 'board_only'),
+        });
+      }
+    }
+
+    // ---- board-level items ----------------------------------------------------------
+    const id = (x, y) => [x, -y];
+    function zone(z) {
+      const net = val(z, 'net_name') || netOf(z);
+      const zl = val(z, 'layer');
+      for (const fpg of children(z, 'filled_polygon')) {
+        const L = slotOf(val(fpg, 'layer') || zl);
+        if (!L) continue;
+        emitPoly(L, ptsOf(child(fpg, 'pts'), id), net ? { '.N': [net] } : NO_ATTR, L.kind === 'copper');
+      }
+    }
+    for (const it of root.slice(1)) {
+      if (!Array.isArray(it)) continue;
+      const tag = it[0];
+      if (tag === 'segment') {
+        const L = slotOf(val(it, 'layer'));
+        const a = child(it, 'start'), b = child(it, 'end');
+        if (L && a && b) push(L, { k: 'L', pts: [num(a, 1), -num(a, 2), num(b, 1), -num(b, 2)], w: num(child(it, 'width'), 1), fn: 'Conductor', to: { '.N': [netOf(it)] } });
+      } else if (tag === 'arc') {
+        const L = slotOf(val(it, 'layer'));
+        const a = child(it, 'start'), m = child(it, 'mid'), b = child(it, 'end');
+        if (L && a && m && b) push(L, { k: 'L', pts: arc3(num(a, 1), -num(a, 2), num(m, 1), -num(m, 2), num(b, 1), -num(b, 2)), w: num(child(it, 'width'), 1), fn: 'Conductor', to: { '.N': [netOf(it)] } });
+      } else if (tag === 'via') {
+        const a = child(it, 'at');
+        const x = num(a, 1), y = -num(a, 2), size = num(child(it, 'size'), 1), dd = num(child(it, 'drill'), 1);
+        const names = layerNames(it).filter(n => stack.includes(n));
+        let i0 = stack.indexOf(names[0]), i1 = stack.indexOf(names[names.length - 1]);
+        if (i0 < 0 || i1 < 0) { i0 = 0; i1 = stack.length - 1; }
+        if (i0 > i1) [i0, i1] = [i1, i0];
+        const ap = aperture('via:' + size, [{ t: 'c', x: 0, y: 0, r: size / 2 }], 'C', size, 'ViaPad');
+        const to = { '.N': [netOf(it)] };
+        for (let k = i0; k <= i1; k++) { const L = slotOf(stack[k]); if (L) push(L, { k: 'F', ap, x, y, fn: 'ViaPad', to }); }
+        if (dd > 0) drill.holes.push({ x, y, d: dd, plated: true });
+      } else if (tag === 'zone') {
+        zone(it);
+      } else if (/^gr_(line|arc|circle|rect|poly|curve)$/.test(tag)) {
+        graphic(it, id, NO_ATTR);
+      } else if (tag === 'gr_text') {
+        const a = child(it, 'at');
+        if (a) emitText(it, it[1] || '', num(a, 1), -num(a, 2), num(a, 3, 0), NO_ATTR, null, false);
+      }
+    }
+
+    // ---- extents -----------------------------------------------------------------
+    for (const L of slots.values()) {
+      const lb = K.bbNew();
+      for (const o of L.g.objects) {
+        let b;
+        if (o.k === 'F') b = [o.x + o.ap.bb[0], o.y + o.ap.bb[1], o.x + o.ap.bb[2], o.y + o.ap.bb[3]];
+        else if (o.k === 'L') { b = K.bbNew(); for (let q = 0; q < o.pts.length; q += 2) K.bbAddPt(b, o.pts[q], o.pts[q + 1]); b = K.bbExpand(b, o.w / 2); }
+        else if (o.k === 'P') { b = K.bbNew(); const r = o.rings[0]; for (let q = 0; q < r.length; q += 2) K.bbAddPt(b, r[q], r[q + 1]); }
+        else { const e = Math.max(o.h, Math.max(...o.lines.map(s => s.length)) * o.w * 0.6); b = [o.x - e, o.y - e, o.x + e, o.y + e]; }
+        o.bb = b;
+        K.bbUnion(lb, b);
+      }
+      L.g.bb = K.bbOk(lb) ? lb : null;
+      R.layers.push(L);
+    }
+    const db = K.bbNew();
+    for (const h of drill.holes) { K.bbAddPt(db, h.x - h.d / 2, h.y - h.d / 2); K.bbAddPt(db, h.x + h.d / 2, h.y + h.d / 2); }
+    for (const s of drill.slots) { K.bbAddPt(db, s.x1, s.y1); K.bbAddPt(db, s.x2, s.y2); }
+    drill.bb = K.bbOk(db) ? db : null;
+    if (drill.holes.length || drill.slots.length) R.drills.push(drill);
+    return R;
+  };
+
+  K._kicadInternals = { parseSexpr, arc3, rectRing };
+})(globalThis.KBM = globalThis.KBM || {});
+</script>
+<script>
 /* KiCad BOM Map — tiny ZIP reader and gzip/base64 helpers built on the
  * browser's native (De)CompressionStream. No dependencies. */
 (function (K) {
@@ -1585,6 +2294,88 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
 })(globalThis.KBM = globalThis.KBM || {});
 </script>
 <script>
+/* KiCad BOM Map — remembers opened boards in this browser (IndexedDB).
+ * Each board is stored as its gzipped source files plus a small summary, so
+ * reopening it is exactly like dropping the same files again. */
+(function (K) {
+  'use strict';
+
+  const DB_NAME = 'kicad-bom-map', META = 'meta', DATA = 'files', LIMIT = 24;
+  let dbp = null;
+
+  function db() {
+    if (!dbp) {
+      dbp = new Promise((res, rej) => {
+        if (!globalThis.indexedDB) { rej(new Error('IndexedDB is not available')); return; }
+        const r = indexedDB.open(DB_NAME, 1);
+        r.onupgradeneeded = () => {
+          r.result.createObjectStore(META, { keyPath: 'id' });
+          r.result.createObjectStore(DATA);
+        };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.onblocked = () => rej(new Error('database is blocked by another tab'));
+      });
+      dbp.catch(() => { dbp = null; });
+    }
+    return dbp;
+  }
+
+  // Run one transaction; `fn` issues requests synchronously and may return one,
+  // whose result is resolved once the transaction has committed.
+  function run(stores, mode, fn) {
+    return db().then(d => new Promise((res, rej) => {
+      const t = d.transaction(stores, mode);
+      const r = fn(t);
+      t.oncomplete = () => res(r && typeof r === 'object' && 'readyState' in r ? r.result : undefined);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error || new Error('transaction aborted'));
+    }));
+  }
+
+  const gz = str => new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  const gunz = blob => new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+
+  // true when every file of `old` is also in `cur`, unchanged
+  const covers = (cur, old) => Object.entries(old.hashes || {}).every(([n, h]) => cur.hashes && cur.hashes[n] === h);
+
+  K.store = {
+    async list() {
+      const all = await run([META], 'readonly', t => t.objectStore(META).getAll());
+      return (all || []).sort((a, b) => b.opened - a.opened);
+    },
+    async get(id) {
+      const blob = await run([DATA], 'readonly', t => t.objectStore(DATA).get(id));
+      return blob ? JSON.parse(await gunz(blob)) : null;
+    },
+    async put(meta, files) {
+      const blob = await gz(JSON.stringify(files));   // compress before the transaction opens
+      meta.stored = blob.size;
+      await run([META, DATA], 'readwrite', t => {
+        t.objectStore(META).put(meta);
+        t.objectStore(DATA).put(blob, meta.id);
+      });
+      // Drop entries this one supersedes (same board, subset of its files), then trim.
+      const all = await this.list();
+      const doomed = all.filter(m => m.id !== meta.id && m.name === meta.name && covers(meta, m)).map(m => m.id);
+      const rest = all.filter(m => !doomed.includes(m.id));
+      doomed.push(...rest.slice(LIMIT).map(m => m.id));
+      if (doomed.length) await this.remove(doomed);
+      return meta;
+    },
+    async remove(ids) {
+      ids = [].concat(ids);
+      await run([META, DATA], 'readwrite', t => {
+        for (const id of ids) { t.objectStore(META).delete(id); t.objectStore(DATA).delete(id); }
+      });
+    },
+    async clear() {
+      await run([META, DATA], 'readwrite', t => { t.objectStore(META).clear(); t.objectStore(DATA).clear(); });
+    },
+  };
+})(globalThis.KBM = globalThis.KBM || {});
+</script>
+<script>
 /* KiCad BOM Map — turns a pile of fabrication files into a board model:
  * layers to draw, drill holes, components (from Gerber X2 pad attributes,
  * X3 component files, position files and BOM CSVs) and grouped BOM rows.
@@ -1665,7 +2456,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       y: find(/^(posy|pos y|mid y|center y|centre y|y|cy|y mm|y position|location y)$/),
       rot: find(/^(rot|rotation|angle|orientation)$/),
       side: find(/^(side|layer|tb|placement side)$/),
-      value: find(/^(val|value|values|comment)$/),
+      value: find(/^(val|value|values|comment|designation)$/),
       fp: find(/^(package|footprint|footprints|pkg|pattern|case|case package)$/),
       qty: find(/^(qty|quantity|count|qnty)$/),
       dnp: find(/^(dnp|do not populate|do not place|dnf|exclude from bom)$/),
@@ -1686,6 +2477,11 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
   K.classifyFile = function (name, text) {
     const lname = baseName(name).toLowerCase();
     const ext = lname.includes('.') ? lname.split('.').pop() : '';
+    if (ext === 'kicad_pcb') {
+      if (/^(_autosave-|~)/.test(lname) || !/^\s*\(kicad_pcb/.test(text.slice(0, 200))) return { type: 'ignore' };
+      return { type: 'kicad_pcb', project: baseName(name).replace(/\.kicad_pcb$/i, ''), key: 'pcb' };
+    }
+    if (ext === 'kicad_pro') return /^(_autosave-|~)/.test(lname) ? { type: 'ignore' } : { type: 'kicad_pro', key: 'pro' };
     if (/^(pdf|png|jpe?g|gif|svg|zip|gbrjob|kicad_\w+|pro|sch|rpt|md|json|html?|step|stp|wrl|xlsx?|ods|docx?|lck|bak)$/.test(ext)) {
       return { type: 'ignore' };
     }
@@ -1710,38 +2506,59 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     return { type: 'ignore' };
   };
 
-  /* Split classified files into boards. Gerbers group by TF.ProjectId (or file
-   * stem); drills and tables join the board whose name prefixes theirs. */
+  /* Split classified files into boards.
+   * Gerbers group by TF.ProjectId (or file stem), .kicad_pcb files by name. If a
+   * project shows up as a single set of Gerbers and/or one .kicad_pcb, it is one
+   * board. If it shows up in several folders (fab snapshots of older revisions,
+   * backup copies…), each folder becomes its own choice. Drill files, CSVs and
+   * .kicad_pro files join the board(s) in the nearest folder at or below them. */
   K.groupFiles = function (files) {
-    const groups = new Map();
-    const loose = [];
+    const dirOf = n => { const p = String(n).replace(/\\/g, '/'); const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
+    const depth = d => d ? d.split('/').length : 0;
+    const under = (a, d) => a === '' || d === a || d.startsWith(a + '/');   // d is at or below a
+    const drawable = f => f.cls.type === 'kicad_pcb' || ['copper', 'edge', 'silk'].includes(f.cls.kind);
+    const byProj = new Map();
     for (const f of files) {
-      if (f.cls.type === 'gerber') {
-        const id = (f.cls.project || stemOf(f.name)).toLowerCase();
-        let g = groups.get(id);
-        if (!g) groups.set(id, g = { id, name: f.cls.project || stemOf(f.name), files: [], prefixes: new Set([id]) });
-        g.files.push(f);
-        g.prefixes.add(stemOf(f.name));
-      } else if (f.cls.type !== 'ignore') loose.push(f);
+      if (f.cls.type !== 'gerber' && f.cls.type !== 'kicad_pcb') continue;
+      const pid = (f.cls.project || stemOf(f.name)).toLowerCase();
+      if (!byProj.has(pid)) byProj.set(pid, []);
+      byProj.get(pid).push(f);
     }
-    // Only keep groups that can actually draw a board.
-    for (const [id, g] of groups) {
-      if (!g.files.some(f => ['copper', 'edge', 'silk'].includes(f.cls.kind))) groups.delete(id);
+    const mk = (pid, list, dir) => ({
+      id: pid + '|' + (dir == null ? '*' : dir), dir,
+      name: (list.find(f => f.cls.type === 'kicad_pcb') || list[0]).cls.project || stemOf(list[0].name),
+      files: list.slice(), dirs: new Set(list.map(f => dirOf(f.name))),
+      prefixes: new Set([pid, ...list.map(f => stemOf(f.name))]),
+    });
+    let groups = [];
+    for (const [pid, list] of byProj) {
+      const dirs = new Map();
+      for (const f of list) { const d = dirOf(f.name); if (!dirs.has(d)) dirs.set(d, []); dirs.get(d).push(f); }
+      const sets = [...dirs].filter(([, l]) => l.some(drawable));
+      if (!sets.length) continue;
+      const gerberSets = sets.filter(([, l]) => l.some(f => f.cls.type === 'gerber')).length;
+      const pcbs = list.filter(f => f.cls.type === 'kicad_pcb').length;
+      if (sets.length === 1 || (gerberSets <= 1 && pcbs <= 1)) groups.push(mk(pid, list, null));
+      else for (const [d, l] of sets) groups.push(mk(pid, l, d));
     }
-    const list = [...groups.values()];
-    for (const f of loose) {
-      const st = baseName(f.name).toLowerCase();
-      let best = null, bestLen = -1;
-      for (const g of list) {
-        for (const p of g.prefixes) {
-          if (p && st.startsWith(p) && p.length > bestLen) { best = g; bestLen = p.length; }
-        }
+    for (const f of files) {
+      if (!['pos', 'bom', 'excellon', 'kicad_pro'].includes(f.cls.type)) continue;
+      const st = baseName(f.name).toLowerCase(), ad = dirOf(f.name);
+      let cands = [];
+      for (const g of groups) {
+        let best = Infinity;
+        for (const d of g.dirs) if (under(ad, d)) best = Math.min(best, depth(d) - depth(ad));
+        if (best < Infinity) cands.push([g, best]);
       }
-      if (!best && list.length === 1) best = list[0];
-      if (best) best.files.push(f);
+      const named = cands.filter(([g]) => [...g.prefixes].some(pr => pr && st.startsWith(pr)));
+      if (named.length) cands = named;
+      if (!cands.length) { if (groups.length === 1) groups[0].files.push(f); continue; }
+      const m = Math.min(...cands.map(c => c[1]));
+      for (const [g, b] of cands) if (b === m) g.files.push(f);
     }
-    // De-duplicate layers (e.g. the same board both unzipped and zipped).
-    for (const g of list) {
+    // De-duplicate layers within a board, then boards that are byte-identical copies.
+    const seenBoards = new Map();
+    groups = groups.filter(g => {
       const seen = new Set();
       g.files = g.files.filter(f => {
         const k = f.cls.key || f.name;
@@ -1750,8 +2567,16 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
         return true;
       });
       g.layerCount = g.files.filter(f => f.cls.type === 'gerber' && f.cls.kind === 'copper').length;
-    }
-    return list.sort((a, b) => K.natCmp(a.name, b.name));
+      g.hasPcb = g.files.some(f => f.cls.type === 'kicad_pcb');
+      const sig = g.files.filter(f => f.cls.type === 'gerber' || f.cls.type === 'kicad_pcb')
+        .map(f => f.cls.key + ':' + K.hashText(f.text)).sort().join('|');
+      if (seenBoards.has(sig)) return false;
+      seenBoards.set(sig, g);
+      return true;
+    });
+    // board files first (top-most folder first), then Gerber sets, newest-looking folder first
+    return groups.sort((a, b) => (b.hasPcb - a.hasPcb) || K.natCmp(a.name, b.name) ||
+      (a.hasPcb ? depth(a.dir || '') - depth(b.dir || '') : 0) || K.natCmp(b.dir || '', a.dir || ''));
   };
 
   function sideNorm(s) {
@@ -1859,6 +2684,10 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
         }
       }
     }
+    // Prefer the untouched coordinates when they fit (almost) as well.
+    const s0 = units || 1;
+    const res0 = median(pairs.map(([e, cx, cy]) => Math.hypot(cx - e.x * s0, cy - e.y * s0)));
+    if (res0 <= best.res + 0.05) best = { s: s0, nb: false, fy: 1, dx: 0, dy: 0, res: res0, n: pairs.length };
     if (Math.abs(best.dx) < 1e-6) best.dx = 0;
     if (Math.abs(best.dy) < 1e-6) best.dy = 0;
     return best;
@@ -1896,29 +2725,50 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       sources: { pos: [], bom: [], component: [] },
     };
     const posFiles = [], bomFiles = [];
+    const place = L => {
+      B.layers.push(L);
+      switch (L.kind) {
+        case 'copper': if (L.side === 'I') B.inner.push(L); else if (!B.copper[L.side]) B.copper[L.side] = L; break;
+        case 'silk': B.silk[L.side] = B.silk[L.side] || L; break;
+        case 'fab': B.fab[L.side] = B.fab[L.side] || L; break;
+        case 'courtyard': B.court[L.side] = B.court[L.side] || L; break;
+        case 'component': B.compLayer[L.side] = B.compLayer[L.side] || L; B.sources.component.push(baseName(L.file)); break;
+        case 'edge': B.edge = B.edge || L; break;
+        case 'drill': B.drills.push(gerberDrill(L.g)); break;
+        default: break;
+      }
+    };
+    let pcbFile = null, proFile = null;
     for (const f of files) {
       const c = f.cls;
       try {
         if (c.type === 'gerber' && PARSED.has(c.kind)) {
           const g = K.parseGerber(f.text, f.name);
           for (const w of g.warnings) B.warnings.push(baseName(f.name) + ': ' + w);
-          const L = { kind: c.kind, side: c.side, idx: c.idx, file: f.name, g };
-          B.layers.push(L);
-          switch (c.kind) {
-            case 'copper': if (c.side === 'I') B.inner.push(L); else if (!B.copper[c.side]) B.copper[c.side] = L; break;
-            case 'silk': B.silk[c.side] = B.silk[c.side] || L; break;
-            case 'fab': B.fab[c.side] = B.fab[c.side] || L; break;
-            case 'courtyard': B.court[c.side] = B.court[c.side] || L; break;
-            case 'component': B.compLayer[c.side] = B.compLayer[c.side] || L; B.sources.component.push(baseName(f.name)); break;
-            case 'edge': B.edge = B.edge || L; break;
-            case 'drill': B.drills.push(gerberDrill(g)); break;
-            default: break;
-          }
-        } else if (c.type === 'excellon') B.drills.push(K.parseExcellon(f.text, f.name));
+          place({ kind: c.kind, side: c.side, idx: c.idx, file: f.name, g });
+        } else if (c.type === 'kicad_pcb') pcbFile = pcbFile || f;
+        else if (c.type === 'kicad_pro') proFile = proFile || f;
+        else if (c.type === 'excellon') B.drills.push(K.parseExcellon(f.text, f.name));
         else if (c.type === 'pos') posFiles.push(f);
         else if (c.type === 'bom') bomFiles.push(f);
       } catch (err) {
         B.warnings.push(baseName(f.name) + ': could not be read (' + err.message + ')');
+      }
+    }
+    // A .kicad_pcb supplies parts, and draws whatever the Gerbers did not.
+    let pcb = null;
+    if (pcbFile) {
+      let vars = {};
+      try { vars = (proFile && JSON.parse(proFile.text).text_variables) || {}; } catch (e) { /* not JSON */ }
+      try {
+        pcb = K.parseKicadPcb(pcbFile.text, { vars });
+        B.sources.pcb = [baseName(pcbFile.name)];
+        for (const w of pcb.warnings) B.warnings.push(baseName(pcbFile.name) + ': ' + w);
+        const drawn = new Set(B.layers.map(L => L.kind));
+        for (const L of pcb.layers) if (!drawn.has(L.kind)) { L.file = pcbFile.name; place(L); }
+        if (!B.drills.length) B.drills.push(...pcb.drills);
+      } catch (err) {
+        B.warnings.push(baseName(pcbFile.name) + ': could not be read (' + err.message + ')');
       }
     }
     B.inner.sort((a, b) => a.idx - b.idx);
@@ -1951,7 +2801,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       }
       return c;
     };
-    const validRef = r => !!r && r !== 'REF**' && r !== '~';
+    const validRef = r => !!r && !/[*?]/.test(r) && r !== '~';
 
     for (const L of [B.copper.F, B.copper.B, ...B.inner]) {
       if (!L) continue;
@@ -2016,6 +2866,23 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       for (const p of c.pads) if (p.side !== 'I') K.bbUnion(b, p.o.bb);
       if (!K.bbOk(b)) for (const p of c.pads) K.bbUnion(b, p.o.bb);
       c.padBB = K.bbOk(b) ? b : null;
+    }
+
+    // footprints from the .kicad_pcb
+    if (pcb) {
+      const t = alignPos(pcb.footprints, 1, comps);
+      for (const e of pcb.footprints) {
+        if (!validRef(e.ref) || (e.boardOnly && !comps.has(e.ref))) continue;
+        const c = comp(e.ref);
+        c.x = e.x * t.s + t.dx; c.y = e.y * t.s * t.fy + t.dy;
+        c.rot = e.rot;
+        c.side = e.side;
+        if (e.value) c.value = e.value;
+        if (e.footprint) c.footprint = e.footprint;
+        c.dnp = e.dnp;
+        c.excludeBom = e.excludeBom;
+        Object.assign(c.fields, e.fields);
+      }
     }
 
     // position files
@@ -2105,20 +2972,27 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     for (const c of B.compList) {
       if (covered.has(c.ref)) continue;
       // value + footprint; without a value, same-type parts with the same footprint
-      const key = c.value ? c.value + '\u0000' + c.footprint + '\u0000' + c.dnp
+      const key = c.value ? c.value + '\u0000' + c.footprint + '\u0000' + c.dnp + '\u0000' + !!c.excludeBom
         : c.footprint ? '\u0002' + K.refPrefix(c.ref) + '\u0000' + c.footprint
           : '\u0001' + c.ref;
       let g = auto.get(key);
       if (!g) auto.set(key, g = { refs: [], c });
       g.refs.push(c.ref);
     }
-    const autoRows = [...auto.values()].map(g => mkRow(g.refs, g.c.value, g.c.footprint, g.c.fields, g.c.dnp, false));
-    autoRows.sort((a, b) => K.natCmp(a.refs[0], b.refs[0]));
+    const autoRows = [...auto.values()].map(g => {
+      const r = mkRow(g.refs, g.c.value, g.c.footprint, g.c.fields, g.c.dnp, false);
+      if (g.refs.every(x => comps.get(x).excludeBom)) r.notInBom = true;
+      return r;
+    });
+    autoRows.sort((a, b) => (!!a.notInBom - !!b.notInBom) || K.natCmp(a.refs[0], b.refs[0]));
     if (!rows.length) rows.push(...autoRows);
     else rows.push(...autoRows.map(r => Object.assign(r, { notInBom: true })));
     B.rows = rows;
     B.flatRows = B.compList.map(c => mkRow([c.ref], c.value, c.footprint, c.fields, c.dnp, c.inBom));
-    for (const r of B.flatRows) if (bomRows.length && !comps.get(r.refs[0]).inBom) r.notInBom = true;
+    for (const r of B.flatRows) {
+      const c = comps.get(r.refs[0]);
+      if ((bomRows.length && !c.inBom) || c.excludeBom) r.notInBom = true;
+    }
 
     B.layerSummary = B.layers.map(L => ({ kind: L.kind, side: L.side, file: baseName(L.file) }));
     return B;
@@ -2205,8 +3079,9 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     for (const o of L.g.objects) {
       if (!run || run.pol !== o.pol) { run = { pol: o.pol, cats: {} }; runs.push(run); }
       const cat = catOf(L.kind, o);
-      const c = run.cats[cat] || (run.cats[cat] = { fill: null, strokes: new Map() });
-      if (o.k === 'L') {
+      const c = run.cats[cat] || (run.cats[cat] = { fill: null, strokes: new Map(), texts: null });
+      if (o.k === 'T') (c.texts || (c.texts = [])).push(o);
+      else if (o.k === 'L') {
         let p = c.strokes.get(o.w);
         if (!p) c.strokes.set(o.w, p = new Path2D());
         addPolyline(p, o.pts);
@@ -2252,6 +3127,26 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       if (!c.outline.length) stroke.addPath(fill);
     }
     return (c._p = { pads, pin1, stroke, fill });
+  }
+
+  // Text from a .kicad_pcb (Gerbers already contain text as strokes). Drawn with a
+  // 100px font scaled down, so glyphs stay crisp at any zoom.
+  const TEXT_FONT = '"Liberation Sans Narrow", "Arial Narrow", "Roboto Condensed", "DejaVu Sans Condensed", "Segoe UI", Arial, sans-serif';
+  const CAP = 72;                                   // cap height of a 100px font, roughly
+  function drawText(ctx, t, s) {
+    if (t.h * s < 1.5) return;                      // too small to read: skip
+    const k = t.h / CAP;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    if (t.angle) ctx.rotate(t.angle * Math.PI / 180);
+    ctx.scale((t.mirror ? -1 : 1) * k * (t.w / t.h || 1) * 0.9, -k);
+    ctx.font = (t.bold || t.thick / t.h > 0.17 ? '700 ' : '500 ') + '100px ' + TEXT_FONT;
+    ctx.textAlign = t.hj;
+    ctx.textBaseline = 'alphabetic';
+    const lh = CAP * 1.62, n = t.lines.length;
+    const y0 = t.vj === 'top' ? CAP : t.vj === 'bottom' ? -(n - 1) * lh : CAP / 2 - (n - 1) * lh / 2;
+    for (let i = 0; i < n; i++) ctx.fillText(t.lines[i], 0, y0 + i * lh);
+    ctx.restore();
   }
 
   function pointInRing(r, x, y) {
@@ -2506,6 +3401,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
             ctx.lineWidth = Math.max(w, 0.8 / s);
             ctx.stroke(p);
           }
+          if (c.texts) for (const t of c.texts) drawText(ctx, t, s);
         }
       }
       ctx.globalCompositeOperation = 'source-over';
@@ -2786,7 +3682,9 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     return [...dt.files].map(f => ({ name: f.name, file: f }));
   }
 
-  const SKIP_EXT = /\.(pdf|png|jpe?g|gif|svg|step|stp|wrl|kicad_\w+|xlsx?|docx?|odt|ods|mp4|mov)$/i;
+  const SKIP_EXT = /\.(pdf|png|jpe?g|gif|svg|step|stp|wrl|kicad_(sch|prl|sym|mod|wks|dru)|xlsx?|docx?|odt|ods|mp4|mov|lck)$/i;
+  // KiCad's automatic backups (project-backups/*.zip) and autosaves are older copies: skip them.
+  const SKIP_PATH = /(^|\/)[^/]*-backups\/|(^|\/)(_autosave-|~)[^/]*$|(^|\/)\.(git|history)\//;
   const isText = b => { const n = Math.min(b.length, 4096); for (let i = 0; i < n; i++) if (b[i] === 0) return false; return true; };
 
   async function bytesToTexts(name, bytes, out, depth) {
@@ -2794,7 +3692,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       if (depth > 2) return;
       try {
         for (const e of await K.unzip(bytes)) {
-          if (SKIP_EXT.test(e.name)) continue;
+          if (SKIP_EXT.test(e.name) || SKIP_PATH.test(e.name)) continue;
           await bytesToTexts(name + '/' + e.name, e.bytes, out, depth + 1);
         }
       } catch (err) {
@@ -2808,7 +3706,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
   async function readAll(list) {
     const out = [];
     for (const { name, file } of list) {
-      if (SKIP_EXT.test(name) || file.size > 200e6) continue;
+      if (SKIP_EXT.test(name) || SKIP_PATH.test(name) || file.size > 200e6) continue;
       await bytesToTexts(name, new Uint8Array(await file.arrayBuffer()), out, 0);
     }
     return out;
@@ -2829,35 +3727,42 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
   function setBusy(on) { document.body.classList.toggle('busy', on); }
 
   // ---- turning files into a board ----------------------------------------------
-  function ingest(texts) {
+  function ingest(texts, opts) {
+    opts = opts || {};
     const files = texts.map(t => ({ name: t.name, text: t.text, cls: K.classifyFile(t.name, t.text) }));
     const hasGerber = files.some(f => f.cls.type === 'gerber');
-    const aux = files.filter(f => ['pos', 'bom', 'excellon'].includes(f.cls.type));
-    if (!hasGerber && S.group && aux.length) {
-      const keys = new Set(aux.map(f => f.cls.key));
-      S.group.files = S.group.files.filter(f => !keys.has(f.cls.key)).concat(aux);
-      openGroup(S.group, true);
-      toast('Added ' + aux.map(f => K.baseName(f.name)).join(', '));
+    const pcbs = files.filter(f => f.cls.type === 'kicad_pcb');
+    const aux = files.filter(f => ['pos', 'bom', 'excellon', 'kicad_pro'].includes(f.cls.type));
+    // Extra data for the board on screen: CSVs, drills, or the same project's .kicad_pcb.
+    const sameProject = f => S.group && (f.cls.project || '').toLowerCase() === S.board.name.toLowerCase();
+    if (!hasGerber && S.group && (aux.length || pcbs.length) && pcbs.every(sameProject) && pcbs.length <= 1) {
+      const add = pcbs.concat(aux);
+      const keys = new Set(add.map(f => f.cls.key));
+      S.group.files = S.group.files.filter(f => !keys.has(f.cls.key)).concat(add);
+      openGroup(S.group, true, opts);
+      toast('Added ' + add.map(f => K.baseName(f.name)).join(', '));
       return;
     }
-    if (!hasGerber) {
-      toast(files.length ? 'No Gerber files found in what you dropped.' : 'Nothing readable in what you dropped.', 'warn');
+    if (!hasGerber && !pcbs.length) {
+      toast(files.length ? 'No KiCad board file or Gerbers found in what you dropped.' : 'Nothing readable in what you dropped.', 'warn');
       return;
     }
     const groups = K.groupFiles(files);
     if (!groups.length) { toast('Found Gerber files, but no copper, outline or silkscreen layers.', 'warn'); return; }
-    if (groups.length === 1) openGroup(groups[0]);
-    else showChooser(groups);
+    if (groups.length === 1) openGroup(groups[0], false, opts);
+    else showChooser(groups, opts);
   }
 
-  function showChooser(groups) {
+  function showChooser(groups, opts) {
     const el = $('chooser');
     el.innerHTML = '<p>Several boards found. Pick one:</p>' + groups.map((g, i) =>
-      `<button data-g="${i}"><b>${esc(g.name)}</b><span>${g.layerCount} copper layer${g.layerCount === 1 ? '' : 's'} · ${g.files.length} files</span></button>`).join('');
+      `<button data-g="${i}"><span class="ch-main"><b>${esc(g.name)}</b>${g.dir != null ? `<span class="ch-dir">${esc(g.dir || '(top folder)')}</span>` : ''}</span>` +
+      `<span>${[g.hasPcb ? 'KiCad board file' : '', g.layerCount ? g.layerCount + ' copper Gerber' + (g.layerCount === 1 ? '' : 's') : '',
+        g.files.some(f => f.cls.type === 'pos' || f.cls.type === 'bom') ? 'pos/BOM CSV' : ''].filter(Boolean).join(' · ')}</span></button>`).join('');
     el.hidden = false;
     el.onclick = e => {
       const b = e.target.closest('button[data-g]');
-      if (b) openGroup(groups[+b.dataset.g]);
+      if (b) openGroup(groups[+b.dataset.g], false, opts);
     };
     showDrop(true);
   }
@@ -2865,9 +3770,80 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
   function showDrop(on) {
     $('drop').hidden = !on;
     $('app').classList.toggle('empty', !S.board);
+    const back = $('dropBack');
+    back.hidden = !(on && S.board);
+    if (S.board) back.querySelector('span').textContent = S.board.name;
+    if (!on) $('chooser').hidden = true;
+    else renderRecent();
   }
 
-  function openGroup(g, keepView) {
+  // ---- remembered boards ------------------------------------------------------------
+  // Files worth keeping: everything that was used, minus layers we never draw.
+  const keptFiles = g => g.files.filter(f => f.cls.type !== 'ignore' && !(f.cls.type === 'gerber' && !DRAWN.has(f.cls.kind)));
+
+  async function remember(g, B, replaceId) {
+    if (!K.store) return;
+    const files = keptFiles(g).map(f => ({ name: f.name, text: f.text }));
+    const hashes = {};
+    for (const f of files) hashes[K.baseName(f.name)] = K.hashText(f.text);
+    const id = K.hashText(Object.keys(hashes).sort().map(n => n + ':' + hashes[n]).join('|'));
+    const sources = [];
+    if (g.dir) sources.push(g.dir + '/');
+    else for (const f of files) { const top = String(f.name).split('/')[0]; if (!sources.includes(top)) sources.push(top); }
+    const meta = { id, name: B.name, opened: Date.now(), parts: B.compList.length, lines: B.rows.length, hasValues: B.hasValues, sources, hashes };
+    try {
+      await K.store.put(meta, files);
+      if (replaceId && replaceId !== id) await K.store.remove(replaceId);
+      S.savedId = id;
+    } catch (err) {
+      console.warn('[kicad-bom-map] could not remember this board:', err);
+      if (!S.storeWarned) { S.storeWarned = true; toast('This browser would not store the board for later (' + (err.name || err.message) + ').', 'warn'); }
+    }
+  }
+
+  const rtf = typeof Intl.RelativeTimeFormat === 'function' ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }) : null;
+  function ago(t) {
+    const s = (t - Date.now()) / 1000;
+    for (const [u, n] of [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]]) {
+      if (Math.abs(s) >= n) return rtf ? rtf.format(Math.round(s / n), u) : new Date(t).toLocaleDateString();
+    }
+    return 'just now';
+  }
+
+  async function renderRecent() {
+    const sec = $('recent');
+    let list = [];
+    try { if (K.store) list = await K.store.list(); } catch (e) { list = []; }
+    sec.hidden = !list.length;
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    $('recentList').innerHTML = list.map(m => {
+      const current = S.board && m.id === S.savedId;
+      return `<div class="recent-item${current ? ' current' : ''}">` +
+        `<button type="button" class="ri-open" data-id="${esc(m.id)}" title="${esc((m.sources || []).join('\n'))}">` +
+        `<span class="ri-name">${esc(m.name)}${current ? '<span class="tag">open now</span>' : ''}</span>` +
+        `<span class="ri-meta">${plural(m.parts, 'part')} · ${plural(m.lines, 'line')}${m.hasValues ? '' : ' · references only'} · opened ${esc(ago(m.opened))}</span>` +
+        `<span class="ri-src">${esc((m.sources || []).join(', '))}</span></button>` +
+        `<button type="button" class="ri-del" data-del="${esc(m.id)}" aria-label="Forget ${esc(m.name)}" title="Forget this board">` +
+        `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></div>`;
+    }).join('');
+  }
+
+  async function openRecent(id) {
+    setBusy(true);
+    try {
+      const files = await K.store.get(id);
+      if (!files) { toast('That board is no longer stored in this browser.', 'warn'); renderRecent(); return; }
+      ingest(files);
+    } catch (err) {
+      console.error(err);
+      toast('Could not reopen that board: ' + err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openGroup(g, keepView, opts) {
+    opts = opts || {};
     let B;
     try {
       B = K.buildBoard(g.files, g.name);
@@ -2898,16 +3874,19 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
 
     const hint = $('bomHint');
     if (!B.compList.length) {
-      hint.innerHTML = 'No parts found. KiCad marks pads with their reference (R1, U3…) in the copper Gerbers when <b>netlist attributes</b> are on, which is the default. Turn it back on and re-plot, or drop a position file (<code>*-pos.csv</code>).';
+      hint.innerHTML = 'No parts found. KiCad marks pads with their reference (R1, U3…) in the copper Gerbers when <b>netlist attributes</b> are on, which is the default. Turn it back on and re-plot, or drop the <code>.kicad_pcb</code> or a position file (<code>*-pos.csv</code>).';
       hint.hidden = false;
     } else if (!B.hasValues) {
-      hint.innerHTML = 'Showing references only. Drop the position file (<code>*-pos.csv</code>) or a BOM <code>.csv</code> here to add values and footprints.';
+      hint.innerHTML = 'Showing references only. Gerbers don\'t carry part values: drop the <code>.kicad_pcb</code>, the position file (<code>*-pos.csv</code>) or a BOM <code>.csv</code> here to add them.';
       hint.hidden = false;
     } else hint.hidden = true;
 
     for (const w of B.warnings) console.warn('[kicad-bom-map]', w);
     if (B.warnings.length) toast(B.warnings[0] + (B.warnings.length > 1 ? ` (+${B.warnings.length - 1} more in the console)` : ''), 'warn', 7000);
     applyHash();
+    const replaceId = keepView ? S.savedId : null;
+    S.savedId = null;
+    if (opts.remember !== false) remember(g, B, replaceId);
   }
 
   // ---- BOM list -------------------------------------------------------------------
@@ -3007,7 +3986,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
   function renderInfo() {
     const el = $('info');
     const B = S.board;
-    if (!B || !S.sel.refs.length) { el.hidden = true; return; }
+    if (!B || !S.sel.refs.length) { el.hidden = true; if (S.updateInsets) S.updateInsets(); return; }
     const comps = S.sel.refs.map(r => B.comps.get(r)).filter(Boolean);
     if (S.sel.primary && B.comps.has(S.sel.primary)) {
       const c = B.comps.get(S.sel.primary);
@@ -3029,6 +4008,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
         `<div class="i-f"><span>Sides</span>${front ? front + ' front' : ''}${front && back ? ', ' : ''}${back ? back + ' back' : ''}</div>`;
     }
     el.hidden = false;
+    if (S.updateInsets) S.updateInsets();
   }
 
   // ---- search palette ------------------------------------------------------------
@@ -3175,9 +4155,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
       toast('Saving works from the built single-file index.html (run build.py first).', 'warn', 6000);
       return;
     }
-    const files = S.group.files
-      .filter(f => f.cls.type !== 'ignore' && !(f.cls.type === 'gerber' && !DRAWN.has(f.cls.kind)))
-      .map(f => ({ name: K.baseName(f.name), text: f.text }));
+    const files = keptFiles(S.group).map(f => ({ name: K.baseName(f.name), text: f.text }));
     try {
       const payload = await K.gzipB64(JSON.stringify({ v: 1, name: S.board.name, files }));
       const re = /(<script id="kbm-data" type="application\/x-kbm">)[\s\S]*?(<\/script>)/;
@@ -3202,7 +4180,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     if (!raw) return false;
     try {
       const data = JSON.parse(await K.gunzipB64(raw));
-      ingest(data.files || []);
+      ingest(data.files || [], { remember: false });
       return true;
     } catch (err) {
       console.error(err);
@@ -3224,7 +4202,50 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     // file pickers and drag-and-drop
     $('pickFiles').onclick = () => $('fileInput').click();
     $('pickFolder').onclick = () => $('dirInput').click();
-    $('openBtn').onclick = () => $('fileInput').click();
+    $('openBtn').onclick = () => showDrop(true);
+    $('dropBack').onclick = () => showDrop(false);
+    $('recentList').addEventListener('click', async e => {
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        try { await K.store.remove(del.dataset.del); } catch (err) { toast('Could not forget that board: ' + err.message, 'error'); }
+        if (S.savedId === del.dataset.del) S.savedId = null;
+        renderRecent();
+        return;
+      }
+      const open = e.target.closest('.ri-open');
+      if (open) openRecent(open.dataset.id);
+    });
+    // "Forget all" asks for a second click instead of a blocking confirm().
+    const clearBtn = $('recentClear');
+    let clearTimer = 0;
+    clearBtn.onclick = async () => {
+      if (!clearBtn.classList.contains('armed')) {
+        clearBtn.classList.add('armed');
+        clearBtn.textContent = 'Click again to forget all';
+        clearTimer = setTimeout(() => { clearBtn.classList.remove('armed'); clearBtn.textContent = 'Forget all'; }, 3500);
+        return;
+      }
+      clearTimeout(clearTimer);
+      clearBtn.classList.remove('armed');
+      clearBtn.textContent = 'Forget all';
+      try { await K.store.clear(); } catch (err) { toast('Could not clear stored boards: ' + err.message, 'error'); }
+      S.savedId = null;
+      renderRecent();
+    };
+
+    // shortcut bar under the board (closeable; remembered per browser)
+    const setKeybar = on => {
+      $('keybar').hidden = !on;
+      $('keybarToggle').checked = on;
+      try { localStorage.setItem('kbm.keybar', on ? '1' : '0'); } catch (e) { /* storage blocked */ }
+    };
+    let keybarOn = true;
+    try { keybarOn = localStorage.getItem('kbm.keybar') !== '0'; } catch (e) { /* storage blocked */ }
+    $('keybar').hidden = !keybarOn;
+    $('keybarToggle').checked = keybarOn;
+    $('keybarClose').onclick = () => setKeybar(false);
+    $('keybarToggle').onchange = e => setKeybar(e.target.checked);
+    $('keybarMore').onclick = () => { $('help').hidden = false; };
     for (const id of ['fileInput', 'dirInput']) {
       $(id).onchange = e => {
         const list = [...e.target.files].map(f => ({ name: f.webkitRelativePath || f.name, file: f }));
@@ -3305,7 +4326,7 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
         tip.hidden = !ref;
       }
       if (ref && e) {
-        const host = $('stage').getBoundingClientRect();
+        const host = $('view').getBoundingClientRect();
         let x = e.clientX - host.left + 14, y = e.clientY - host.top + 16;
         if (x + tip.offsetWidth > host.width - 8) x = e.clientX - host.left - tip.offsetWidth - 10;
         if (y + tip.offsetHeight > host.height - 8) y = e.clientY - host.top - tip.offsetHeight - 10;
@@ -3332,11 +4353,10 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     $('helpBtn').onclick = () => { $('help').hidden = false; };
     $('help').addEventListener('click', e => { if (e.target === $('help') || e.target.closest('.close')) $('help').hidden = true; });
     $('layerList').addEventListener('change', e => { const k = e.target.dataset.k; if (k) v.setVisible(k, e.target.checked); });
-    // Keep fits and fly-tos clear of the floating layers panel on wide screens.
+    // Keep fits and fly-tos clear of the right-hand panel column on wide screens.
     const updateInsets = () => {
-      const p = $('layers');
-      const open = !p.classList.contains('collapsed') && $('stage').clientWidth > 700;
-      v.setInsets({ r: open ? p.offsetWidth + 20 : 0 });
+      const used = !$('layers').classList.contains('collapsed') || !$('info').hidden;
+      v.setInsets({ r: used && $('stage').clientWidth > 700 ? $('sidePanels').offsetWidth + 20 : 0 });
     };
     $('layersToggle').onclick = () => {
       const p = $('layers');
@@ -3392,6 +4412,10 @@ body.dragging #app:not(.empty) .drag-overlay { display: grid; }
     // keyboard
     document.addEventListener('keydown', e => {
       const mod = e.ctrlKey || e.metaKey;
+      if (!$('drop').hidden) {             // start screen is up: only Esc (back to the board)
+        if (e.key === 'Escape' && S.board && !isTyping(e)) showDrop(false);
+        return;
+      }
       if (mod && !e.altKey && (e.key === 'k' || e.key === 'K' || ((e.key === 'f' || e.key === 'F') && S.board))) {
         e.preventDefault();
         openPalette();

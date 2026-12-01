@@ -78,7 +78,7 @@
       y: find(/^(posy|pos y|mid y|center y|centre y|y|cy|y mm|y position|location y)$/),
       rot: find(/^(rot|rotation|angle|orientation)$/),
       side: find(/^(side|layer|tb|placement side)$/),
-      value: find(/^(val|value|values|comment)$/),
+      value: find(/^(val|value|values|comment|designation)$/),
       fp: find(/^(package|footprint|footprints|pkg|pattern|case|case package)$/),
       qty: find(/^(qty|quantity|count|qnty)$/),
       dnp: find(/^(dnp|do not populate|do not place|dnf|exclude from bom)$/),
@@ -99,6 +99,11 @@
   K.classifyFile = function (name, text) {
     const lname = baseName(name).toLowerCase();
     const ext = lname.includes('.') ? lname.split('.').pop() : '';
+    if (ext === 'kicad_pcb') {
+      if (/^(_autosave-|~)/.test(lname) || !/^\s*\(kicad_pcb/.test(text.slice(0, 200))) return { type: 'ignore' };
+      return { type: 'kicad_pcb', project: baseName(name).replace(/\.kicad_pcb$/i, ''), key: 'pcb' };
+    }
+    if (ext === 'kicad_pro') return /^(_autosave-|~)/.test(lname) ? { type: 'ignore' } : { type: 'kicad_pro', key: 'pro' };
     if (/^(pdf|png|jpe?g|gif|svg|zip|gbrjob|kicad_\w+|pro|sch|rpt|md|json|html?|step|stp|wrl|xlsx?|ods|docx?|lck|bak)$/.test(ext)) {
       return { type: 'ignore' };
     }
@@ -123,38 +128,59 @@
     return { type: 'ignore' };
   };
 
-  /* Split classified files into boards. Gerbers group by TF.ProjectId (or file
-   * stem); drills and tables join the board whose name prefixes theirs. */
+  /* Split classified files into boards.
+   * Gerbers group by TF.ProjectId (or file stem), .kicad_pcb files by name. If a
+   * project shows up as a single set of Gerbers and/or one .kicad_pcb, it is one
+   * board. If it shows up in several folders (fab snapshots of older revisions,
+   * backup copies…), each folder becomes its own choice. Drill files, CSVs and
+   * .kicad_pro files join the board(s) in the nearest folder at or below them. */
   K.groupFiles = function (files) {
-    const groups = new Map();
-    const loose = [];
+    const dirOf = n => { const p = String(n).replace(/\\/g, '/'); const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
+    const depth = d => d ? d.split('/').length : 0;
+    const under = (a, d) => a === '' || d === a || d.startsWith(a + '/');   // d is at or below a
+    const drawable = f => f.cls.type === 'kicad_pcb' || ['copper', 'edge', 'silk'].includes(f.cls.kind);
+    const byProj = new Map();
     for (const f of files) {
-      if (f.cls.type === 'gerber') {
-        const id = (f.cls.project || stemOf(f.name)).toLowerCase();
-        let g = groups.get(id);
-        if (!g) groups.set(id, g = { id, name: f.cls.project || stemOf(f.name), files: [], prefixes: new Set([id]) });
-        g.files.push(f);
-        g.prefixes.add(stemOf(f.name));
-      } else if (f.cls.type !== 'ignore') loose.push(f);
+      if (f.cls.type !== 'gerber' && f.cls.type !== 'kicad_pcb') continue;
+      const pid = (f.cls.project || stemOf(f.name)).toLowerCase();
+      if (!byProj.has(pid)) byProj.set(pid, []);
+      byProj.get(pid).push(f);
     }
-    // Only keep groups that can actually draw a board.
-    for (const [id, g] of groups) {
-      if (!g.files.some(f => ['copper', 'edge', 'silk'].includes(f.cls.kind))) groups.delete(id);
+    const mk = (pid, list, dir) => ({
+      id: pid + '|' + (dir == null ? '*' : dir), dir,
+      name: (list.find(f => f.cls.type === 'kicad_pcb') || list[0]).cls.project || stemOf(list[0].name),
+      files: list.slice(), dirs: new Set(list.map(f => dirOf(f.name))),
+      prefixes: new Set([pid, ...list.map(f => stemOf(f.name))]),
+    });
+    let groups = [];
+    for (const [pid, list] of byProj) {
+      const dirs = new Map();
+      for (const f of list) { const d = dirOf(f.name); if (!dirs.has(d)) dirs.set(d, []); dirs.get(d).push(f); }
+      const sets = [...dirs].filter(([, l]) => l.some(drawable));
+      if (!sets.length) continue;
+      const gerberSets = sets.filter(([, l]) => l.some(f => f.cls.type === 'gerber')).length;
+      const pcbs = list.filter(f => f.cls.type === 'kicad_pcb').length;
+      if (sets.length === 1 || (gerberSets <= 1 && pcbs <= 1)) groups.push(mk(pid, list, null));
+      else for (const [d, l] of sets) groups.push(mk(pid, l, d));
     }
-    const list = [...groups.values()];
-    for (const f of loose) {
-      const st = baseName(f.name).toLowerCase();
-      let best = null, bestLen = -1;
-      for (const g of list) {
-        for (const p of g.prefixes) {
-          if (p && st.startsWith(p) && p.length > bestLen) { best = g; bestLen = p.length; }
-        }
+    for (const f of files) {
+      if (!['pos', 'bom', 'excellon', 'kicad_pro'].includes(f.cls.type)) continue;
+      const st = baseName(f.name).toLowerCase(), ad = dirOf(f.name);
+      let cands = [];
+      for (const g of groups) {
+        let best = Infinity;
+        for (const d of g.dirs) if (under(ad, d)) best = Math.min(best, depth(d) - depth(ad));
+        if (best < Infinity) cands.push([g, best]);
       }
-      if (!best && list.length === 1) best = list[0];
-      if (best) best.files.push(f);
+      const named = cands.filter(([g]) => [...g.prefixes].some(pr => pr && st.startsWith(pr)));
+      if (named.length) cands = named;
+      if (!cands.length) { if (groups.length === 1) groups[0].files.push(f); continue; }
+      const m = Math.min(...cands.map(c => c[1]));
+      for (const [g, b] of cands) if (b === m) g.files.push(f);
     }
-    // De-duplicate layers (e.g. the same board both unzipped and zipped).
-    for (const g of list) {
+    // De-duplicate layers within a board, then boards that are byte-identical copies.
+    const seenBoards = new Map();
+    groups = groups.filter(g => {
       const seen = new Set();
       g.files = g.files.filter(f => {
         const k = f.cls.key || f.name;
@@ -163,8 +189,16 @@
         return true;
       });
       g.layerCount = g.files.filter(f => f.cls.type === 'gerber' && f.cls.kind === 'copper').length;
-    }
-    return list.sort((a, b) => K.natCmp(a.name, b.name));
+      g.hasPcb = g.files.some(f => f.cls.type === 'kicad_pcb');
+      const sig = g.files.filter(f => f.cls.type === 'gerber' || f.cls.type === 'kicad_pcb')
+        .map(f => f.cls.key + ':' + K.hashText(f.text)).sort().join('|');
+      if (seenBoards.has(sig)) return false;
+      seenBoards.set(sig, g);
+      return true;
+    });
+    // board files first (top-most folder first), then Gerber sets, newest-looking folder first
+    return groups.sort((a, b) => (b.hasPcb - a.hasPcb) || K.natCmp(a.name, b.name) ||
+      (a.hasPcb ? depth(a.dir || '') - depth(b.dir || '') : 0) || K.natCmp(b.dir || '', a.dir || ''));
   };
 
   function sideNorm(s) {
@@ -272,6 +306,10 @@
         }
       }
     }
+    // Prefer the untouched coordinates when they fit (almost) as well.
+    const s0 = units || 1;
+    const res0 = median(pairs.map(([e, cx, cy]) => Math.hypot(cx - e.x * s0, cy - e.y * s0)));
+    if (res0 <= best.res + 0.05) best = { s: s0, nb: false, fy: 1, dx: 0, dy: 0, res: res0, n: pairs.length };
     if (Math.abs(best.dx) < 1e-6) best.dx = 0;
     if (Math.abs(best.dy) < 1e-6) best.dy = 0;
     return best;
@@ -309,29 +347,50 @@
       sources: { pos: [], bom: [], component: [] },
     };
     const posFiles = [], bomFiles = [];
+    const place = L => {
+      B.layers.push(L);
+      switch (L.kind) {
+        case 'copper': if (L.side === 'I') B.inner.push(L); else if (!B.copper[L.side]) B.copper[L.side] = L; break;
+        case 'silk': B.silk[L.side] = B.silk[L.side] || L; break;
+        case 'fab': B.fab[L.side] = B.fab[L.side] || L; break;
+        case 'courtyard': B.court[L.side] = B.court[L.side] || L; break;
+        case 'component': B.compLayer[L.side] = B.compLayer[L.side] || L; B.sources.component.push(baseName(L.file)); break;
+        case 'edge': B.edge = B.edge || L; break;
+        case 'drill': B.drills.push(gerberDrill(L.g)); break;
+        default: break;
+      }
+    };
+    let pcbFile = null, proFile = null;
     for (const f of files) {
       const c = f.cls;
       try {
         if (c.type === 'gerber' && PARSED.has(c.kind)) {
           const g = K.parseGerber(f.text, f.name);
           for (const w of g.warnings) B.warnings.push(baseName(f.name) + ': ' + w);
-          const L = { kind: c.kind, side: c.side, idx: c.idx, file: f.name, g };
-          B.layers.push(L);
-          switch (c.kind) {
-            case 'copper': if (c.side === 'I') B.inner.push(L); else if (!B.copper[c.side]) B.copper[c.side] = L; break;
-            case 'silk': B.silk[c.side] = B.silk[c.side] || L; break;
-            case 'fab': B.fab[c.side] = B.fab[c.side] || L; break;
-            case 'courtyard': B.court[c.side] = B.court[c.side] || L; break;
-            case 'component': B.compLayer[c.side] = B.compLayer[c.side] || L; B.sources.component.push(baseName(f.name)); break;
-            case 'edge': B.edge = B.edge || L; break;
-            case 'drill': B.drills.push(gerberDrill(g)); break;
-            default: break;
-          }
-        } else if (c.type === 'excellon') B.drills.push(K.parseExcellon(f.text, f.name));
+          place({ kind: c.kind, side: c.side, idx: c.idx, file: f.name, g });
+        } else if (c.type === 'kicad_pcb') pcbFile = pcbFile || f;
+        else if (c.type === 'kicad_pro') proFile = proFile || f;
+        else if (c.type === 'excellon') B.drills.push(K.parseExcellon(f.text, f.name));
         else if (c.type === 'pos') posFiles.push(f);
         else if (c.type === 'bom') bomFiles.push(f);
       } catch (err) {
         B.warnings.push(baseName(f.name) + ': could not be read (' + err.message + ')');
+      }
+    }
+    // A .kicad_pcb supplies parts, and draws whatever the Gerbers did not.
+    let pcb = null;
+    if (pcbFile) {
+      let vars = {};
+      try { vars = (proFile && JSON.parse(proFile.text).text_variables) || {}; } catch (e) { /* not JSON */ }
+      try {
+        pcb = K.parseKicadPcb(pcbFile.text, { vars });
+        B.sources.pcb = [baseName(pcbFile.name)];
+        for (const w of pcb.warnings) B.warnings.push(baseName(pcbFile.name) + ': ' + w);
+        const drawn = new Set(B.layers.map(L => L.kind));
+        for (const L of pcb.layers) if (!drawn.has(L.kind)) { L.file = pcbFile.name; place(L); }
+        if (!B.drills.length) B.drills.push(...pcb.drills);
+      } catch (err) {
+        B.warnings.push(baseName(pcbFile.name) + ': could not be read (' + err.message + ')');
       }
     }
     B.inner.sort((a, b) => a.idx - b.idx);
@@ -364,7 +423,7 @@
       }
       return c;
     };
-    const validRef = r => !!r && r !== 'REF**' && r !== '~';
+    const validRef = r => !!r && !/[*?]/.test(r) && r !== '~';
 
     for (const L of [B.copper.F, B.copper.B, ...B.inner]) {
       if (!L) continue;
@@ -429,6 +488,23 @@
       for (const p of c.pads) if (p.side !== 'I') K.bbUnion(b, p.o.bb);
       if (!K.bbOk(b)) for (const p of c.pads) K.bbUnion(b, p.o.bb);
       c.padBB = K.bbOk(b) ? b : null;
+    }
+
+    // footprints from the .kicad_pcb
+    if (pcb) {
+      const t = alignPos(pcb.footprints, 1, comps);
+      for (const e of pcb.footprints) {
+        if (!validRef(e.ref) || (e.boardOnly && !comps.has(e.ref))) continue;
+        const c = comp(e.ref);
+        c.x = e.x * t.s + t.dx; c.y = e.y * t.s * t.fy + t.dy;
+        c.rot = e.rot;
+        c.side = e.side;
+        if (e.value) c.value = e.value;
+        if (e.footprint) c.footprint = e.footprint;
+        c.dnp = e.dnp;
+        c.excludeBom = e.excludeBom;
+        Object.assign(c.fields, e.fields);
+      }
     }
 
     // position files
@@ -518,20 +594,27 @@
     for (const c of B.compList) {
       if (covered.has(c.ref)) continue;
       // value + footprint; without a value, same-type parts with the same footprint
-      const key = c.value ? c.value + '\u0000' + c.footprint + '\u0000' + c.dnp
+      const key = c.value ? c.value + '\u0000' + c.footprint + '\u0000' + c.dnp + '\u0000' + !!c.excludeBom
         : c.footprint ? '\u0002' + K.refPrefix(c.ref) + '\u0000' + c.footprint
           : '\u0001' + c.ref;
       let g = auto.get(key);
       if (!g) auto.set(key, g = { refs: [], c });
       g.refs.push(c.ref);
     }
-    const autoRows = [...auto.values()].map(g => mkRow(g.refs, g.c.value, g.c.footprint, g.c.fields, g.c.dnp, false));
-    autoRows.sort((a, b) => K.natCmp(a.refs[0], b.refs[0]));
+    const autoRows = [...auto.values()].map(g => {
+      const r = mkRow(g.refs, g.c.value, g.c.footprint, g.c.fields, g.c.dnp, false);
+      if (g.refs.every(x => comps.get(x).excludeBom)) r.notInBom = true;
+      return r;
+    });
+    autoRows.sort((a, b) => (!!a.notInBom - !!b.notInBom) || K.natCmp(a.refs[0], b.refs[0]));
     if (!rows.length) rows.push(...autoRows);
     else rows.push(...autoRows.map(r => Object.assign(r, { notInBom: true })));
     B.rows = rows;
     B.flatRows = B.compList.map(c => mkRow([c.ref], c.value, c.footprint, c.fields, c.dnp, c.inBom));
-    for (const r of B.flatRows) if (bomRows.length && !comps.get(r.refs[0]).inBom) r.notInBom = true;
+    for (const r of B.flatRows) {
+      const c = comps.get(r.refs[0]);
+      if ((bomRows.length && !c.inBom) || c.excludeBom) r.notInBom = true;
+    }
 
     B.layerSummary = B.layers.map(L => ({ kind: L.kind, side: L.side, file: baseName(L.file) }));
     return B;
