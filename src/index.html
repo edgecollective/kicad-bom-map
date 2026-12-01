@@ -45,6 +45,10 @@
         </div>
       </div>
       <div id="bomHint" class="hint" hidden></div>
+      <div id="bomCols" class="bom-cols" role="group" aria-label="Sort the BOM">
+        <button type="button" data-sort="part" title="Sort by reference">Part<span class="arrow" aria-hidden="true"></span></button>
+        <button type="button" data-sort="value" title="Sort by value (part type, then smallest to largest)">Value<span class="arrow" aria-hidden="true"></span></button>
+      </div>
       <div id="bom" class="bom" role="listbox" aria-label="BOM lines"></div>
     </aside>
     <div id="splitter" role="separator" aria-orientation="vertical" title="Drag to resize"></div>

@@ -19,7 +19,7 @@ There's no server and no build step to use it. Open `index.html` from disk or ho
 | Zoom / pan | Scroll wheel or pinch to zoom, drag to pan. `+`, `−`, `F` (fit), `Z` (zoom to selection). |
 | Layers | The layer panel turns traces, copper fills, vias, pads, silkscreen, holes, outline, fab, courtyard, inner layers and the other side's copper on and off. `T` toggles traces; `S` toggles silkscreen. |
 | Front / back | The `Front`/`Back` buttons, or `B`. The back is shown mirrored, as if you flipped the board over. Selecting a part that's only on the other side flips the view automatically. |
-| Share a part | The URL hash follows the selection (`index.html#U3`). Opening that link selects U3 and zooms to it. |
+| Link to a part | Boards always open zoomed out with nothing selected. In a page saved with **Save HTML**, add `#U3` to its address to open it with U3 selected and zoomed in. |
 | Standalone page | **Save HTML** downloads a single file with this board built in. It opens with no other files, so you can email it or keep it with the design. |
 | Recent boards | Every board you open is remembered in this browser (IndexedDB, compressed), including any CSVs you added. **Open…** shows the list. Reopen with one click, or forget one or all of them. Each web address has its own list, so `file://`, `localhost` and the hosted site don't share it. |
 | Shortcut bar | A strip under the board lists the main keys. Close it with ×; bring it back from the keyboard button (top right). |

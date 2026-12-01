@@ -263,13 +263,50 @@
 
     for (const w of B.warnings) console.warn('[kicad-bom-map]', w);
     if (B.warnings.length) toast(B.warnings[0] + (B.warnings.length > 1 ? ` (+${B.warnings.length - 1} more in the console)` : ''), 'warn', 7000);
-    applyHash();
+    if (opts.deepLink) applyHash();
     const replaceId = keepView ? S.savedId : null;
     S.savedId = null;
     if (opts.remember !== false) remember(g, B, replaceId);
   }
 
   // ---- BOM list -------------------------------------------------------------------
+  // "4.7k", "100nF/50V", "4k7", "0R", "1.40M" -> number (SI prefixes); null if not a plain value
+  const SI = { p: 1e-12, n: 1e-9, u: 1e-6, '\u00b5': 1e-6, '\u03bc': 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9, R: 1, r: 1 };
+  function valueNum(v) {
+    const s = String(v || '').trim().replace(/,/g, '.');
+    let m = s.match(/^(\d+)([pnuµμmkKMGRr])(\d+)(?![A-Za-z0-9])/);          // 4k7, 1R0
+    if (m) return parseFloat(m[1] + '.' + m[3]) * SI[m[2]];
+    m = s.match(/^(\d*\.?\d+)\s*([pnuµμmkKMG])?(?:F|H|Ω|ohms?|R|V|A|W|Hz)?(?![A-Za-z0-9.])/);
+    return m ? parseFloat(m[1]) * (m[2] ? SI[m[2]] : 1) : null;
+  }
+  function sortOrder(rows) {
+    const key = S.sort.key, dir = S.sort.dir;
+    const type = r => K.refPrefix(r.refs[0] || '').toUpperCase();
+    const byPart = (a, b) => K.natCmp(a.refs[0] || '', b.refs[0] || '');
+    const byValue = (a, b) => {
+      const t = K.natCmp(type(a), type(b));
+      if (t) return t;
+      const x = valueNum(a.value), y = valueNum(b.value);
+      if (x !== null && y !== null && Math.abs(x - y) > 1e-9 * Math.max(Math.abs(x), Math.abs(y))) return x - y;
+      if ((x === null) !== (y === null)) return x === null ? 1 : -1;        // numbers before names
+      if (!a.value !== !b.value) return a.value ? -1 : 1;                   // unknown values last
+      return K.natCmp(a.value, b.value) || byPart(a, b);
+    };
+    const cmp = key === 'value' ? byValue : byPart;
+    return rows.map((r, i) => i).sort((i, j) => {
+      const a = rows[i], b = rows[j];
+      return (!!a.notInBom - !!b.notInBom) || dir * cmp(a, b) || i - j;     // "not in BOM" stays at the bottom
+    });
+  }
+  function syncSortHeader() {
+    document.querySelectorAll('#bomCols button').forEach(b => {
+      const on = b.dataset.sort === S.sort.key;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      b.querySelector('.arrow').textContent = on ? (S.sort.dir > 0 ? '▲' : '▼') : '';
+    });
+  }
+
   function renderBOM() {
     const B = S.board;
     const rows = S.grouped ? B.rows : B.flatRows;
@@ -278,21 +315,25 @@
     rows.forEach((r, i) => r.refs.forEach(ref => { if (!S.refRow.has(ref)) S.refRow.set(ref, i); }));
     const both = B.compList.some(c => c.side === 'B') && B.compList.some(c => c.side === 'F');
     const extra = B.extraFields.filter(k => !/^(qty|quantity|dnp)$/i.test(k)).slice(0, 3);
-    const html = rows.map((r, i) => {
-      const t = r.refs.length === 1 ? typeOf(r.refs[0]) : '';
+    S.order = sortOrder(rows);
+    syncSortHeader();
+    const html = S.order.map(i => {
+      const r = rows[i];
+      const n = r.refs.length;
+      const t = n === 1 ? typeOf(r.refs[0]) : '';
       const val = r.value ? esc(r.value) : `<span class="unk">${esc(t || '—')}</span>`;
       const fp = r.footprint ? `<span class="fp" title="${esc(r.footprint)}">${esc(K.fpShort(r.footprint))}</span>` : '';
       const ex = extra.map(k => r.fields[k]).filter(Boolean).map(esc).join(' · ');
       let side = '';
-      if (both && r.sides.size) side = r.sides.size === 2 ? 'F·B' : r.sides.has('B') ? 'B' : 'F';
-      const sideTitle = side === 'B' ? 'On the back' : side === 'F' ? 'On the front' : 'On both sides';
+      if (both && r.sides.size) side = r.sides.size === 2 ? 'Both sides' : r.sides.has('B') ? 'Back' : 'Front';
       const chips = r.refs.map(ref =>
         `<span class="chip${r.missing.includes(ref) ? ' missing' : ''}" data-ref="${esc(ref)}"${r.missing.includes(ref) ? ' title="Not found on the board"' : ''}>${esc(ref)}</span>`).join('');
       return `<div class="row${r.dnp ? ' dnp' : ''}${r.notInBom ? ' extra' : ''}" data-i="${i}" role="option" aria-selected="false">` +
-        `<div class="qty">${r.refs.length}${side ? `<span class="sd sd-${side === 'F·B' ? 'FB' : side}" title="${sideTitle}">${side}</span>` : ''}</div>` +
-        `<div class="body"><div class="l1"><span class="val">${val}</span>${fp}` +
+        `<div class="refs">${chips}</div>` +
+        `<div class="vcol"><div class="l1"><span class="val">${val}</span>${n > 1 ? `<span class="qx" title="${n} parts">×${n}</span>` : ''}` +
         `${r.dnp ? '<span class="tag dnp">DNP</span>' : ''}${r.notInBom ? '<span class="tag">not in BOM</span>' : ''}</div>` +
-        `${ex ? `<div class="l2" title="${ex}">${ex}</div>` : ''}<div class="refs">${chips}</div></div></div>`;
+        `${fp || side ? `<div class="meta">${fp}${side ? `<span class="sd sd-${side[0]}">${side}</span>` : ''}</div>` : ''}` +
+        `${ex ? `<div class="l2" title="${ex}">${ex}</div>` : ''}</div></div>`;
     }).join('');
     $('bom').innerHTML = html || '<div class="empty-bom">No parts to list.</div>';
     $('bomCount').textContent = `${B.compList.length} part${B.compList.length === 1 ? '' : 's'} · ${B.rows.length} line${B.rows.length === 1 ? '' : 's'}`;
@@ -343,12 +384,9 @@
       if (o.move === 'zoom') v.focusRefs(refs);
       else if (o.move === 'ensure') v.ensureVisible(refs);
     }
-    try {
-      const h = S.sel.primary ? '#' + encodeURIComponent(S.sel.primary) : ' ';
-      history.replaceState(null, '', h === ' ' ? location.pathname + location.search : h);
-    } catch (e) { /* file:// in some browsers */ }
   }
 
+  // Deep links (#U3) are for saved standalone pages: they select that part on open.
   function applyHash() {
     const h = decodeURIComponent((location.hash || '').slice(1));
     if (h && S.board && S.board.comps.has(h)) select([h], { move: 'zoom' });
@@ -356,8 +394,10 @@
 
   function stepRow(d) {
     if (!S.board || !S.rowsShown.length) return;
-    let i = S.sel.row;
-    i = i < 0 ? (d > 0 ? 0 : S.rowsShown.length - 1) : Math.max(0, Math.min(S.rowsShown.length - 1, i + d));
+    const order = S.order || S.rowsShown.map((r, k) => k);
+    let pos = order.indexOf(S.sel.row);
+    pos = pos < 0 ? (d > 0 ? 0 : order.length - 1) : Math.max(0, Math.min(order.length - 1, pos + d));
+    const i = order[pos];
     const r = S.rowsShown[i];
     select(r.refs, { row: i, primary: r.refs.length === 1 ? r.refs[0] : null, move: 'ensure' });
   }
@@ -560,7 +600,7 @@
     if (!raw) return false;
     try {
       const data = JSON.parse(await K.gunzipB64(raw));
-      ingest(data.files || [], { remember: false });
+      ingest(data.files || [], { remember: false, deepLink: true });
       return true;
     } catch (err) {
       console.error(err);
@@ -679,6 +719,18 @@
           paintSelection(true);
         }
       };
+    });
+
+    // sort by part or value; clicking the active column again reverses it
+    S.sort = { key: 'part', dir: 1 };
+    try { const v = JSON.parse(localStorage.getItem('kbm.sort') || 'null'); if (v && (v.key === 'part' || v.key === 'value')) S.sort = { key: v.key, dir: v.dir < 0 ? -1 : 1 }; } catch (e) { /* storage blocked */ }
+    syncSortHeader();
+    $('bomCols').addEventListener('click', e => {
+      const b = e.target.closest('button[data-sort]');
+      if (!b) return;
+      S.sort = b.dataset.sort === S.sort.key ? { key: S.sort.key, dir: -S.sort.dir } : { key: b.dataset.sort, dir: 1 };
+      try { localStorage.setItem('kbm.sort', JSON.stringify(S.sort)); } catch (err) { /* storage blocked */ }
+      if (S.board) { renderBOM(); paintSelection(true); } else syncSortHeader();
     });
 
     // board interactions
@@ -825,7 +877,12 @@
     });
     window.addEventListener('hashchange', applyHash);
 
-    loadEmbedded().then(ok => { if (!ok) showDrop(true); });
+    loadEmbedded().then(ok => {
+      if (ok) return;
+      // A leftover #ref (older versions put the selection in the address) means nothing here.
+      if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } }
+      showDrop(true);
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
